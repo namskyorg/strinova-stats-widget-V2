@@ -1,0 +1,9 @@
+Strinova Stats Widget v2.3.4 — Character placement alignment fix
+
+- Removed independent width/height bitmap clamps that altered the character-layer aspect ratio.
+- Character layer bitmap is now downscaled proportionally, preserving the same coordinate space used by the editor.
+- Character ImageView uses fitXY so the rendered layer fills the exact RemoteViews bounds rather than being letterboxed by fitCenter.
+- Existing saved character scale and offsets are preserved. No reset or preference migration is performed.
+- No other widget UI or Statnova data behavior was changed.
+
+Build verification: source/XML checks only; run the repository GitHub Actions workflow to produce the APK.

@@ -321,8 +321,18 @@ class StatsWidgetProvider : AppWidgetProvider() {
             if (uid != null && character != null) {
                 val density = context.resources.displayMetrics.density
                 val heightDp = availableHeight.coerceAtLeast(120)
-                val layerWidthPx = (widgetWidthDp * density).toInt().coerceIn(360, 760)
-                val layerHeightPx = (heightDp * density).toInt().coerceIn(220, 680)
+                // Preserve the exact widget aspect ratio. Independent min/max clamps here
+                // changed the bitmap ratio, so ImageView fitCenter scaled it differently
+                // from the editor preview and clipped the character's outer limbs.
+                val rawWidthPx = (widgetWidthDp * density).toInt().coerceAtLeast(1)
+                val rawHeightPx = (heightDp * density).toInt().coerceAtLeast(1)
+                val downScale = minOf(
+                    1f,
+                    760f / rawWidthPx.toFloat(),
+                    680f / rawHeightPx.toFloat()
+                )
+                val layerWidthPx = (rawWidthPx * downScale).toInt().coerceAtLeast(1)
+                val layerHeightPx = (rawHeightPx * downScale).toInt().coerceAtLeast(1)
                 val layer = CharacterLayerComposer.compose(
                     character,
                     layerWidthPx,
