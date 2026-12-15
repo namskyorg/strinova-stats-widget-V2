@@ -265,7 +265,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
             )
             selectedMetrics.forEachIndexed { index, metric ->
                 val bitmap = renderFlatText(
-                    context, metricValues[index], if (compact) 23f else 29f,
+                    context, metricValues[index], if (compact) 19f else 24f,
                     if (compact) 58f else 72f
                 )
                 views.setImageViewBitmap(valueIds[index], bitmap)
@@ -306,7 +306,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.widget_updated, updatedText)
 
-            // Keep the menu quiet, but make upload/refresh recognisable against wallpapers.
+            // Keep all three header controls equally legible over bright and dark wallpapers.
             views.setImageViewResource(R.id.widget_refresh_action, R.drawable.ic_refresh_action)
             views.setFloat(R.id.widget_refresh_action, "setAlpha", 0.72f)
             views.setContentDescription(R.id.widget_refresh_action, "Cập nhật dữ liệu")
@@ -314,7 +314,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
             views.setFloat(R.id.widget_upload_action, "setAlpha", 0.82f)
             views.setContentDescription(R.id.widget_upload_action, "Thay ảnh nền")
             views.setImageViewResource(R.id.widget_settings_action, R.drawable.ic_menu_action)
-            views.setFloat(R.id.widget_settings_action, "setAlpha", 0.20f)
+            views.setFloat(R.id.widget_settings_action, "setAlpha", 0.84f)
             views.setContentDescription(R.id.widget_settings_action, "Mở menu Widget")
 
             val character = cachedCharacter ?: readCachedImage(context, CHARACTER_CACHE_FILE, true)
@@ -615,8 +615,8 @@ class StatsWidgetProvider : AppWidgetProvider() {
             canvas.drawRoundRect(RectF(2f, 2f, width - 2f, height * 0.12f), radius, radius, highlight)
             val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = (width / 1400f).coerceAtLeast(0.65f)
-                color = Color.argb(58, 255, 255, 255)
+                strokeWidth = (width / 620f).coerceAtLeast(1.0f)
+                color = Color.argb(82, 255, 255, 255)
             }
             canvas.drawRoundRect(rect, radius, radius, border)
             return bitmap

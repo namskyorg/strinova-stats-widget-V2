@@ -1,4 +1,4 @@
-# STRINOVA Stats Widget Public v2.3.0
+# STRINOVA Stats Widget Public v2.3.1
 
 Bản public **Widget-Only**. APK cài thành phần Android App Widget, không đăng ký màn hình ứng dụng hoặc biểu tượng MAIN/LAUNCHER. Người dùng thêm widget từ danh sách Widgets của launcher và thao tác trực tiếp trên widget.
 
@@ -48,7 +48,7 @@ Workflow: `.github/workflows/build-apk.yml`
 - JDK 17
 - Gradle 8.9
 - Build: `clean assembleDebug`
-- Artifact: `Strinova-Stats-Public-v2.3.0-APK`
+- Artifact: `Strinova-Stats-Public-v2.3.1-APK`
 - Giữ nguyên cache key `strinova-stats-widget-debug-keystore-v1` để các lần build dùng cùng debug signing certificate khi GitHub Actions cache còn tồn tại.
 
 ## Lưu ý phát hành

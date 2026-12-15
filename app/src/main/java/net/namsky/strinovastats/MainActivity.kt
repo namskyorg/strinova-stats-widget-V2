@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -19,6 +20,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
+import java.util.Locale
 
 /** Compact floating menu opened directly from the widget. */
 class MainActivity : Activity() {
@@ -117,55 +119,65 @@ class MainActivity : Activity() {
 
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(12))
-            background = rounded(surface, border, 16)
+            setPadding(dp(15), dp(14), dp(15), dp(12))
+            background = rounded(surface, border, 18)
         }
         panel.addView(TextView(this).apply {
             text = "CHỌN CHỈ SỐ"
-            textSize = 16f
+            textSize = 15f
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             letterSpacing = 0.025f
         }, matchWrap())
         panel.addView(TextView(this).apply {
-            text = "Ô ${slot + 1}/4  ·  Đang hiển thị: ${current?.label ?: "—"}"
-            textSize = 11f
+            text = "Ô ${slot + 1}/4  ·  ${current?.label ?: "CHƯA CHỌN"}"
+            textSize = 10.5f
             setTextColor(accentText())
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setPadding(0, dp(5), 0, dp(10))
+            setPadding(0, dp(4), 0, dp(7))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }, matchWrap())
 
         val scroll = ScrollView(this).apply {
             isFillViewport = false
             clipToPadding = false
-            setPadding(0, 0, dp(2), 0)
+            setPadding(0, 0, dp(1), 0)
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
         }
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         WidgetMetricCatalog.metrics.groupBy { it.group }.forEach { (group, metrics) ->
-            list.addView(TextView(this).apply {
-                text = group
-                textSize = 9.5f
+            val groupHeader = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(1), dp(9), dp(1), dp(5))
+            }
+            groupHeader.addView(TextView(this).apply {
+                text = group.uppercase(Locale.ROOT)
+                textSize = 9f
                 setTextColor(accentText())
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                letterSpacing = 0.06f
-                setPadding(dp(2), dp(10), 0, dp(5))
-            }, matchWrap())
+                letterSpacing = 0.055f
+            }, LinearLayout.LayoutParams(-2, -2))
+            val rule = View(this).apply { setBackgroundColor(Color.argb(38, 255, 255, 255)) }
+            groupHeader.addView(rule, LinearLayout.LayoutParams(0, dp(1), 1f).apply { marginStart = dp(9) })
+            list.addView(groupHeader, matchWrap())
 
             metrics.forEach { metric ->
                 val selectedAt = selectedIds.indexOf(metric.id)
+                val isCurrent = metric.id == current?.id
                 val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(10), dp(7), dp(9), dp(7))
                     background = rounded(
-                        if (metric.id == current?.id) blend(accent, inputSurface, 0.44f)
-                        else inputSurface,
-                        if (metric.id == current?.id) Color.argb(120, 255, 255, 255) else border,
-                        10
+                        if (isCurrent) blend(accent, inputSurface, 0.30f) else Color.argb(16, 255, 255, 255),
+                        if (isCurrent) Color.argb(92, 255, 255, 255) else Color.TRANSPARENT,
+                        8
                     )
                     isClickable = true
                     isFocusable = true
+                    minimumHeight = dp(49)
                     setOnClickListener {
                         if (WidgetMetricCatalog.replaceSlot(this@MainActivity, slot, metric.id)) {
                             StatsWidgetProvider.refreshWidgets(this@MainActivity, "CACHE")
@@ -176,26 +188,45 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                val title = when {
-                    metric.id == current?.id -> "✓  ${metric.label}"
-                    selectedAt >= 0 -> "↔  ${metric.label}  ·  Đổi chỗ với ô ${selectedAt + 1}"
-                    else -> metric.label
-                }
-                row.addView(TextView(this).apply {
-                    text = title
-                    textSize = 12f
+                val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                copy.addView(TextView(this).apply {
+                    text = metric.label
+                    textSize = 11.5f
                     setTextColor(Color.WHITE)
                     typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                     maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                 }, matchWrap())
-                row.addView(TextView(this).apply {
+                copy.addView(TextView(this).apply {
                     text = metric.description
-                    textSize = 9.5f
+                    textSize = 9f
                     setTextColor(Color.rgb(177, 185, 197))
-                    setPadding(0, dp(2), 0, 0)
-                    maxLines = 2
+                    setPadding(0, dp(1), 0, 0)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                 }, matchWrap())
-                list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
+                row.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+                val stateText = when {
+                    isCurrent -> "ĐANG CHỌN"
+                    selectedAt >= 0 -> "Ô ${selectedAt + 1}"
+                    else -> ""
+                }
+                if (stateText.isNotEmpty()) {
+                    row.addView(TextView(this).apply {
+                        text = stateText
+                        textSize = 7.5f
+                        setTextColor(if (isCurrent) Color.WHITE else accentText())
+                        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                        letterSpacing = 0.025f
+                        gravity = Gravity.CENTER
+                        setPadding(dp(6), dp(4), dp(6), dp(4))
+                        background = rounded(
+                            if (isCurrent) Color.argb(68, 255, 255, 255) else Color.argb(24, 255, 255, 255),
+                            Color.argb(35, 255, 255, 255), 6
+                        )
+                    }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(7) })
+                }
+                list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
             }
         }
         scroll.addView(list)
@@ -203,7 +234,7 @@ class MainActivity : Activity() {
         val cancel = button("ĐÓNG", blend(accent, Color.rgb(32, 41, 54), 0.64f), Color.WHITE).apply {
             setOnClickListener { finish() }
         }
-        panel.addView(cancel, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
+        panel.addView(cancel, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(7) })
         setContentView(panel)
     }
 

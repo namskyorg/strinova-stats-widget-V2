@@ -113,22 +113,22 @@ class CharacterEditorActivity : Activity() {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             setPadding(0, dp(7), 0, 0)
         }
-        val cancel = actionButton("X", Color.rgb(60, 68, 81), Color.WHITE).apply {
+        val cancel = actionButton("✕", Color.rgb(60, 68, 81), Color.WHITE).apply {
             contentDescription = "Hủy chỉnh sửa"
             setOnClickListener { finish() }
         }
-        val save = actionButton("✓", accent, Color.WHITE).apply {
+        val save = actionButton("XÁC NHẬN", accent, Color.WHITE).apply {
             contentDescription = "Lưu vị trí nhân vật"
             setOnClickListener {
                 CharacterLayerComposer.save(this@CharacterEditorActivity, placement)
                 StatsWidgetProvider.clearCharacterCache()
                 StatsWidgetProvider.refreshWidgets(this@CharacterEditorActivity, "CACHE")
-                Toast.makeText(this@CharacterEditorActivity, "Đã lưu vị trí banner.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@CharacterEditorActivity, "Đã lưu vị trí nhân vật.", Toast.LENGTH_SHORT).show()
                 finish()
             }
         }
         buttons.addView(cancel, LinearLayout.LayoutParams(dp(48), dp(42)).apply { marginEnd = dp(8) })
-        buttons.addView(save, LinearLayout.LayoutParams(dp(48), dp(42)))
+        buttons.addView(save, LinearLayout.LayoutParams(dp(116), dp(42)))
         panel.addView(buttons, matchWrap())
         setContentView(panel)
     }
@@ -166,11 +166,12 @@ class CharacterEditorActivity : Activity() {
 
     private fun actionButton(label: String, fill: Int, foreground: Int): TextView = TextView(this).apply {
         text = label
-        textSize = if (label == "✓") 21f else 18f
+        textSize = if (label == "✕") 19f else 11.5f
         setTextColor(foreground)
         gravity = Gravity.CENTER
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-        background = rounded(fill, Color.argb(60, 255, 255, 255), 11)
+        letterSpacing = if (label == "✕") 0f else 0.035f
+        background = rounded(fill, Color.argb(88, 255, 255, 255), 11)
         isClickable = true
         isFocusable = true
     }
