@@ -36,7 +36,7 @@
         android:contentDescription="Điều chỉnh vị trí ảnh nhân vật"
         android:visibility="gone" />
 
-    <View
+    <FrameLayout
         android:id="@+id/widget_character_edit_hitbox"
         android:layout_width="220dp"
         android:layout_height="match_parent"
