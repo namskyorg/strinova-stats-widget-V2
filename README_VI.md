@@ -57,3 +57,10 @@ Workflow: `.github/workflows/build-apk.yml`
 - Android chỉ cho cập nhật đè APK nếu applicationId và chữ ký giống bản đang cài. Nếu debug keystore cache bị mất hoặc APK cũ dùng key khác, có thể phải gỡ bản cũ một lần.
 - Không nhúng cookie, token Turnstile hoặc thông tin đăng nhập cá nhân vào source/repository.
 - Internal floating Activities chỉ được mở từ các thao tác widget; package không đăng ký `MAIN/LAUNCHER`.
+
+
+## v2.3.2 – UI refinement
+- Nickname enlarged (42sp full / 27sp compact) and its view height reduced to bring rank closer.
+- Stats panel shortened (72dp full / 56dp compact); metric values reduced (21sp / 17sp).
+- All three header action icons use equal 26dp touch visuals and 30% alpha.
+- Version code 28, version name 2.3.2.

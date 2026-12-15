@@ -251,7 +251,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val lastSuccess = prefs.getLong("last_success_ms", 0L)
             val nameBitmap = renderFlatText(
-                context, nick, if (compact) 25f else 38f,
+                context, nick, if (compact) 27f else 42f,
                 nameWidthDp.toFloat()
             )
             views.setImageViewBitmap(R.id.widget_name, nameBitmap)
@@ -265,7 +265,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
             )
             selectedMetrics.forEachIndexed { index, metric ->
                 val bitmap = renderFlatText(
-                    context, metricValues[index], if (compact) 19f else 24f,
+                    context, metricValues[index], if (compact) 17f else 21f,
                     if (compact) 58f else 72f
                 )
                 views.setImageViewBitmap(valueIds[index], bitmap)
@@ -308,13 +308,13 @@ class StatsWidgetProvider : AppWidgetProvider() {
 
             // Keep all three header controls equally legible over bright and dark wallpapers.
             views.setImageViewResource(R.id.widget_refresh_action, R.drawable.ic_refresh_action)
-            views.setFloat(R.id.widget_refresh_action, "setAlpha", 0.72f)
+            views.setFloat(R.id.widget_refresh_action, "setAlpha", 0.30f)
             views.setContentDescription(R.id.widget_refresh_action, "Cập nhật dữ liệu")
             views.setImageViewResource(R.id.widget_upload_action, R.drawable.ic_upload_action)
-            views.setFloat(R.id.widget_upload_action, "setAlpha", 0.82f)
+            views.setFloat(R.id.widget_upload_action, "setAlpha", 0.30f)
             views.setContentDescription(R.id.widget_upload_action, "Thay ảnh nền")
             views.setImageViewResource(R.id.widget_settings_action, R.drawable.ic_menu_action)
-            views.setFloat(R.id.widget_settings_action, "setAlpha", 0.84f)
+            views.setFloat(R.id.widget_settings_action, "setAlpha", 0.30f)
             views.setContentDescription(R.id.widget_settings_action, "Mở menu Widget")
 
             val character = cachedCharacter ?: readCachedImage(context, CHARACTER_CACHE_FILE, true)

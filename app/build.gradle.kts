@@ -11,8 +11,8 @@ android {
         applicationId = "net.namsky.strinovastats"
         minSdk = 26
         targetSdk = 35
-        versionCode = 27
-        versionName = "2.3.1"
+        versionCode = 28
+        versionName = "2.3.2"
     }
 
     compileOptions {
