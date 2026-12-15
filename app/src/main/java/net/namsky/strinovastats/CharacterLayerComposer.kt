@@ -89,7 +89,7 @@ object CharacterLayerComposer {
         val drawHeight = source.height * drawScale
         // Keep the full source inside the card by default. Users can still move it beyond
         // this safe area deliberately with the editor.
-        val defaultCenterX = drawWidth / 2f + width * 0.02f
+        val defaultCenterX = drawWidth / 2f - width * 0.025f
         val defaultCenterY = height * 0.50f
         val centerX = defaultCenterX + placement.offsetX.coerceIn(-0.75f, 0.75f) * width
         val centerY = defaultCenterY + placement.offsetY.coerceIn(-0.75f, 0.75f) * height
