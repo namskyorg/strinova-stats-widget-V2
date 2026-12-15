@@ -178,17 +178,19 @@ class StatsWidgetProvider : AppWidgetProvider() {
         fun refreshWidgets(context: Context, status: String) {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val profile = prefs.getString("profile", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            val summary = prefs.getString("summary", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
             val pageMetrics = StatnovaRepository.careerPageMetrics(context)
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, StatsWidgetProvider::class.java))
-            ids.forEach { render(context, manager, it, profile, pageMetrics, status) }
+            ids.forEach { render(context, manager, it, profile, pageMetrics, summary, status) }
         }
 
         private fun renderFromCache(context: Context, manager: AppWidgetManager, widgetId: Int, status: String) {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val profile = prefs.getString("profile", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            val summary = prefs.getString("summary", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
             val pageMetrics = StatnovaRepository.careerPageMetrics(context)
-            render(context, manager, widgetId, profile, pageMetrics, status)
+            render(context, manager, widgetId, profile, pageMetrics, summary, status)
         }
 
         private fun render(
@@ -197,6 +199,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
             widgetId: Int,
             profile: JSONObject?,
             pageMetrics: JSONObject?,
+            summary: JSONObject?,
             status: String
         ) {
             val options = manager.getAppWidgetOptions(widgetId)
@@ -220,51 +223,65 @@ class StatsWidgetProvider : AppWidgetProvider() {
             if (customBackground != null) views.setImageViewBitmap(R.id.widget_bg, customBackground)
             else views.setImageViewResource(R.id.widget_bg, R.drawable.widget_bg)
 
-            val glass = createGlassPanel(context, if (compact) 800 else 1000, if (compact) 132 else 164, if (compact) 12f else 15f)
+            // Keep widget-only bitmap payloads modest for launcher Binder/RemoteViews updates.
+            val glass = createGlassPanel(context, if (compact) 640 else 760, if (compact) 112 else 132, if (compact) 10.5f else 12.5f)
             views.setImageViewBitmap(R.id.widget_stats_panel_bg, glass)
 
             val uid = StatnovaRepository.currentUid(context)
             val ladder = profile?.optJSONObject("ladder")
-            val career = profile?.optJSONObject("career")
-            val ranked = career?.optJSONObject("ranked")
 
             val nick = profile?.optString("nick")
                 ?.takeIf { it.isNotBlank() && it != "null" }
                 ?.uppercase(Locale.ROOT) ?: if (uid == null) "NHẬP UID" else "—"
-            val level = profile?.intValue("level")?.takeIf { it > 0 }
+            val level = (ladder?.intValue("level") ?: profile?.intValue("level"))?.takeIf { it > 0 }
             val rankPosition = profile?.intValue("rank_pos")?.takeIf { it > 0 }
             val globalPosition = ladder?.intValue("global_rank")?.takeIf { it > 0 }
             val rankName = StatnovaRepository.rankBadgeName(context)?.uppercase(Locale.ROOT) ?: "—"
 
             val selectedMetrics = WidgetMetricCatalog.selected(context)
             val metricValues = selectedMetrics.map { metric ->
-                if (uid == null) "—" else WidgetMetricCatalog.value(metric.id, profile, pageMetrics)
+                if (uid == null) "—" else WidgetMetricCatalog.value(metric.id, profile, pageMetrics, summary)
             }
             val meta = buildList {
-                level?.let { add("CẤP $it") }
                 rankPosition?.let { add("TOP #$it") }
                     ?: globalPosition?.let { add("TOP TOÀN CẦU #$it") }
+                level?.let { add("LV $it") }
             }.joinToString("  ·  ").ifBlank { "CHƯA CÓ DỮ LIỆU HẠNG" }
 
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val lastSuccess = prefs.getLong("last_success_ms", 0L)
-            val wallpaperStroke = wallpaperStrokeColors(context)
-            val nameBitmap = renderOutlinedText(
+            val nameBitmap = renderFlatText(
                 context, nick, if (compact) 25f else 38f,
-                nameWidthDp.toFloat(), wallpaperStroke.first, wallpaperStroke.second
+                nameWidthDp.toFloat()
             )
             views.setImageViewBitmap(R.id.widget_name, nameBitmap)
             views.setTextViewText(R.id.widget_rank_name, rankName)
             views.setTextViewText(R.id.widget_rank_meta, if (uid == null) "NHẬP UID TRONG MENU" else meta)
             val valueIds = intArrayOf(R.id.widget_wr, R.id.widget_kd, R.id.widget_adr, R.id.widget_games)
             val labelIds = intArrayOf(R.id.widget_stat_label_1, R.id.widget_stat_label_2, R.id.widget_stat_label_3, R.id.widget_stat_label_4)
+            val tileIds = intArrayOf(
+                R.id.widget_metric_tile_1, R.id.widget_metric_tile_2,
+                R.id.widget_metric_tile_3, R.id.widget_metric_tile_4
+            )
             selectedMetrics.forEachIndexed { index, metric ->
-                val bitmap = renderOutlinedText(
-                    context, metricValues[index], if (compact) 17f else 19f,
-                    if (compact) 55f else 67f, wallpaperStroke.first, wallpaperStroke.second
+                val bitmap = renderFlatText(
+                    context, metricValues[index], if (compact) 23f else 29f,
+                    if (compact) 58f else 72f
                 )
                 views.setImageViewBitmap(valueIds[index], bitmap)
                 views.setTextViewText(labelIds[index], metric.label)
+                val pickMetricIntent = Intent(context, MainActivity::class.java).apply {
+                    action = MainActivity.ACTION_PICK_METRIC
+                    putExtra(MainActivity.EXTRA_METRIC_SLOT, index)
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                }
+                val pickMetricPendingIntent = PendingIntent.getActivity(
+                    context, widgetId + 60_000 + index,
+                    pickMetricIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                views.setOnClickPendingIntent(tileIds[index], pickMetricPendingIntent)
+                views.setContentDescription(tileIds[index], "Đổi chỉ số ${index + 1}: ${metric.label}")
             }
 
             val updatedText = when {
@@ -289,22 +306,27 @@ class StatsWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.widget_updated, updatedText)
 
-            // Both action glyphs stay deliberately subtle: 20% opacity, no chip or label.
+            // Keep the menu quiet, but make upload/refresh recognisable against wallpapers.
             views.setImageViewResource(R.id.widget_refresh_action, R.drawable.ic_refresh_action)
+            views.setFloat(R.id.widget_refresh_action, "setAlpha", 0.72f)
             views.setContentDescription(R.id.widget_refresh_action, "Cập nhật dữ liệu")
             views.setImageViewResource(R.id.widget_upload_action, R.drawable.ic_upload_action)
+            views.setFloat(R.id.widget_upload_action, "setAlpha", 0.82f)
             views.setContentDescription(R.id.widget_upload_action, "Thay ảnh nền")
             views.setImageViewResource(R.id.widget_settings_action, R.drawable.ic_menu_action)
+            views.setFloat(R.id.widget_settings_action, "setAlpha", 0.20f)
             views.setContentDescription(R.id.widget_settings_action, "Mở menu Widget")
 
             val character = cachedCharacter ?: readCachedImage(context, CHARACTER_CACHE_FILE, true)
             if (uid != null && character != null) {
                 val density = context.resources.displayMetrics.density
                 val heightDp = availableHeight.coerceAtLeast(120)
+                val layerWidthPx = (widgetWidthDp * density).toInt().coerceIn(360, 760)
+                val layerHeightPx = (heightDp * density).toInt().coerceIn(220, 680)
                 val layer = CharacterLayerComposer.compose(
                     character,
-                    (widgetWidthDp * density).toInt().coerceAtLeast(360),
-                    (heightDp * density).toInt().coerceAtLeast(220),
+                    layerWidthPx,
+                    layerHeightPx,
                     compact,
                     CharacterLayerComposer.read(context)
                 )
@@ -428,7 +450,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
             var sample = 1
-            while (bounds.outWidth / sample > 1000 || bounds.outHeight / sample > 1450) sample *= 2
+            while (bounds.outWidth / sample > 900 || bounds.outHeight / sample > 1200) sample *= 2
             val options = BitmapFactory.Options().apply {
                 inSampleSize = sample.coerceAtLeast(1)
                 inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -480,11 +502,27 @@ class StatsWidgetProvider : AppWidgetProvider() {
             val output = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(output)
             canvas.drawBitmap(source, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            val fadeStart = source.height * 0.94f
-            val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+
+            // Extended, eased alpha taper: no hard baseline remains where the source art ends.
+            // The last lower portion becomes fully transparent so the wallpaper/panel can show through.
+            val fadeStart = source.height * 0.48f
+            val mask = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                 shader = LinearGradient(
                     0f, fadeStart, 0f, source.height.toFloat(),
-                    Color.WHITE, Color.argb(224, 255, 255, 255), Shader.TileMode.CLAMP
+                    intArrayOf(
+                        Color.WHITE,
+                        Color.argb(254, 255, 255, 255),
+                        Color.argb(249, 255, 255, 255),
+                        Color.argb(238, 255, 255, 255),
+                        Color.argb(218, 255, 255, 255),
+                        Color.argb(188, 255, 255, 255),
+                        Color.argb(148, 255, 255, 255),
+                        Color.argb(100, 255, 255, 255),
+                        Color.argb(48, 255, 255, 255),
+                        Color.TRANSPARENT
+                    ),
+                    floatArrayOf(0f, 0.08f, 0.19f, 0.32f, 0.46f, 0.60f, 0.73f, 0.85f, 0.95f, 1f),
+                    Shader.TileMode.CLAMP
                 )
                 xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
             }
@@ -577,8 +615,8 @@ class StatsWidgetProvider : AppWidgetProvider() {
             canvas.drawRoundRect(RectF(2f, 2f, width - 2f, height * 0.12f), radius, radius, highlight)
             val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = (width / 900f).coerceAtLeast(1f)
-                color = Color.argb(88, 255, 255, 255)
+                strokeWidth = (width / 1400f).coerceAtLeast(0.65f)
+                color = Color.argb(58, 255, 255, 255)
             }
             canvas.drawRoundRect(rect, radius, radius, border)
             return bitmap
@@ -597,80 +635,47 @@ class StatsWidgetProvider : AppWidgetProvider() {
         private fun withAlpha(color: Int, alpha: Int): Int = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 
 
-        private fun wallpaperStrokeColors(context: Context): Pair<Int, Int> {
-            val wallpaper = if (Build.VERSION.SDK_INT >= 27) runCatching {
-                WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
-            }.getOrNull() else null
-            val primary = wallpaper?.primaryColor?.toArgb() ?: Color.rgb(206, 11, 41)
-            val secondary = wallpaper?.secondaryColor?.toArgb() ?: Color.rgb(255, 176, 130)
-            // Lift dark wallpaper colors slightly so the fine double outline remains visible on a photo.
-            return blendColor(primary, Color.WHITE, 0.18f) to blendColor(secondary, Color.BLACK, 0.12f)
-        }
-
-        /** Draw text as an antialiased bitmap so RemoteViews can show a true double outline. */
-        private fun renderOutlinedText(
+        /** Draw clean, fill-only text into a bitmap; no stroke or artificial outline. */
+        private fun renderFlatText(
             context: Context,
             value: String,
             sizeSp: Float,
-            maxWidthDp: Float,
-            outerColor: Int,
-            innerColor: Int
+            maxWidthDp: Float
         ): Bitmap {
             val density = context.resources.displayMetrics.density
             val scaledDensity = context.resources.displayMetrics.scaledDensity
             val maxWidth = (maxWidthDp * density).toInt().coerceAtLeast(24)
             val typeface = runCatching { context.resources.getFont(R.font.saira_extrabold) }
                 .getOrElse { android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD) }
-            val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                 color = Color.WHITE
                 style = Paint.Style.FILL
                 this.typeface = typeface
                 textSize = sizeSp * scaledDensity
             }
             val safeValue = value.trim().ifBlank { "—" }
-            val usableWidth = (maxWidth - dp(context, 6)).coerceAtLeast(dp(context, 24)).toFloat()
-            val minimumTextSize = (if (sizeSp >= 30f) 10.5f else 9f) * scaledDensity
-            // Auto-fit the entire nickname first; do not cut it at a fixed character count.
-            while (fill.measureText(safeValue) > usableWidth && fill.textSize > minimumTextSize) {
-                fill.textSize = (fill.textSize - 0.5f * scaledDensity).coerceAtLeast(minimumTextSize)
+            val usableWidth = (maxWidth - dp(context, 3)).coerceAtLeast(dp(context, 20)).toFloat()
+            val minimumTextSize = (if (sizeSp >= 30f) 11f else 10f) * scaledDensity
+            while (paint.measureText(safeValue) > usableWidth && paint.textSize > minimumTextSize) {
+                paint.textSize = (paint.textSize - 0.5f * scaledDensity).coerceAtLeast(minimumTextSize)
             }
             var displayValue = safeValue
-            if (fill.measureText(displayValue) > usableWidth) {
+            if (paint.measureText(displayValue) > usableWidth) {
                 val ellipsis = "…"
-                while (displayValue.isNotEmpty() && fill.measureText(displayValue + ellipsis) > usableWidth) {
+                while (displayValue.isNotEmpty() && paint.measureText(displayValue + ellipsis) > usableWidth) {
                     displayValue = displayValue.dropLast(1)
                 }
                 displayValue += ellipsis
             }
-            val measured = fill.measureText(displayValue).coerceAtLeast(1f)
-            val metrics = fill.fontMetrics
-            val strokePad = dp(context, 2)
-            val bitmapWidth = (measured + strokePad * 2).toInt().coerceAtMost(maxWidth).coerceAtLeast(8)
-            val bitmapHeight = (metrics.descent - metrics.ascent + strokePad * 2).toInt().coerceAtLeast(dp(context, 16))
+            val metrics = paint.fontMetrics
+            val verticalPad = dp(context, 1)
+            val bitmapWidth = (paint.measureText(displayValue) + dp(context, 2)).toInt()
+                .coerceAtMost(maxWidth).coerceAtLeast(8)
+            val bitmapHeight = (metrics.descent - metrics.ascent + verticalPad * 2)
+                .toInt().coerceAtLeast(dp(context, 15))
             val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
-            val x = strokePad.toFloat()
-            val baseline = strokePad - metrics.ascent
-            val outer = Paint(fill).apply {
-                style = Paint.Style.STROKE
-                strokeJoin = Paint.Join.ROUND
-                strokeWidth = 1.65f * density
-                color = outerColor
-            }
-            val inner = Paint(fill).apply {
-                style = Paint.Style.STROKE
-                strokeJoin = Paint.Join.ROUND
-                strokeWidth = 0.72f * density
-                color = innerColor
-            }
-            val shadow = Paint(fill).apply {
-                style = Paint.Style.FILL
-                color = Color.WHITE
-                setShadowLayer(0.8f * density, 0f, 0.7f * density, 0x88000000.toInt())
-            }
-            canvas.drawText(displayValue, x, baseline, outer)
-            canvas.drawText(displayValue, x, baseline, inner)
-            canvas.drawText(displayValue, x, baseline, shadow)
+            canvas.drawText(displayValue, 0f, verticalPad - metrics.ascent, paint)
             return bitmap
         }
 

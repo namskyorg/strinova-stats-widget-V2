@@ -36,6 +36,7 @@ object StatnovaRepository {
 
     fun profileUrl(context: Context): String? = currentUid(context)?.let { "https://statnova.net/player/$it" }
     fun profileApi(context: Context): String? = currentUid(context)?.let { "https://api.statnova.net/api/players/$it" }
+    fun summaryApi(context: Context): String? = currentUid(context)?.let { "https://api.statnova.net/api/players/$it/summary" }
 
     /** Save the player UID selected by the installer. No user/account is hard-coded in the APK. */
     fun setPlayerUid(context: Context, rawUid: String): Boolean {
@@ -50,6 +51,8 @@ object StatnovaRepository {
             .remove("profile")
             .remove("summary")
             .remove("last_success_ms")
+            .remove("last_summary_success_ms")
+            .remove("last_summary_error")
             .remove("last_error")
             .remove("last_error_status")
             .remove("career_page_metrics")
@@ -196,11 +199,16 @@ object StatnovaRepository {
         .getString("career_page_metrics", null)
         ?.let { runCatching { JSONObject(it) }.getOrNull() }
 
-    /** Profile is the live API source. Summary is intentionally not requested by the widget. */
+    /**
+     * Fetch the live profile and its separate stored-match summary.
+     * A summary failure is non-fatal: keep the previous summary cache and still render
+     * the freshly updated profile, rather than blanking the whole Widget.
+     */
     fun refreshAndCache(context: Context): RefreshOutcome {
         val uid = currentUid(context)
-            ?: return RefreshOutcome(false, "SETUP", "Hãy mở ứng dụng và nhập UID Strinova trước.")
+            ?: return RefreshOutcome(false, "SETUP", "Hãy mở Widget và nhập UID Strinova trong menu.")
         val profileAddress = profileApi(context)!!
+        val summaryAddress = summaryApi(context)!!
         val profilePage = profileUrl(context)!!
         val cookie = currentCookieHeader() ?: run {
             markSessionNeedsBootstrap(context)
@@ -215,15 +223,36 @@ object StatnovaRepository {
         return try {
             val profile = fetchJson(profileAddress, cookie, userAgent, profilePage)
             validateProfile(profile, uid)
+            val now = System.currentTimeMillis()
             prefs.edit()
                 .putString("profile", profile.toString())
-                .remove("summary")
-                .putLong("last_success_ms", System.currentTimeMillis())
+                .putLong("last_success_ms", now)
                 .remove("last_error")
                 .remove("last_error_status")
                 .apply()
+
+            // The summary is a different Statnova data scope (stored replays), not a
+            // substitute for career.ranked. Cache it independently and never discard
+            // a previously valid summary when this optional request is rate-limited.
+            try {
+                val summary = fetchJson(summaryAddress, cookie, userAgent, "$profilePage/summary")
+                if (!summary.has("matches") && !summary.has("wins") && !summary.has("damage_avg")) {
+                    throw ApiPayloadException("Statnova summary không có các trường thống kê dự kiến.")
+                }
+                prefs.edit()
+                    .putString("summary", summary.toString())
+                    .putLong("last_summary_success_ms", now)
+                    .remove("last_summary_error")
+                    .apply()
+            } catch (summaryError: Exception) {
+                val summaryRoot = rootCause(summaryError)
+                prefs.edit()
+                    .putString("last_summary_error", summaryRoot.message?.take(120) ?: summaryRoot.javaClass.simpleName)
+                    .apply()
+            }
+
             markSessionReady(context)
-            RefreshOutcome(true, "LIVE", "Đã cập nhật hồ sơ Statnova.")
+            RefreshOutcome(true, "LIVE", "Đã cập nhật hồ sơ và đồng bộ thống kê trận đã lưu.")
         } catch (e: Exception) {
             val root = rootCause(e)
             when (root) {

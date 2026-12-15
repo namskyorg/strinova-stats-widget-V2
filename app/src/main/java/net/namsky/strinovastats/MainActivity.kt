@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
@@ -44,7 +45,7 @@ class MainActivity : Activity() {
         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
         }
-        buildMenu()
+        if (intent.action == ACTION_PICK_METRIC) buildMetricPicker() else buildMenu()
         sizeWindow()
         if (intent.action == ACTION_PICK_BACKGROUND) window.decorView.post { launchImagePicker() }
     }
@@ -56,19 +57,12 @@ class MainActivity : Activity() {
             background = rounded(surface, border, 18)
         }
         panel.addView(TextView(this).apply {
-            text = "STRINOVA STATS"
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            letterSpacing = 0.035f
-        }, matchWrap())
-        panel.addView(TextView(this).apply {
             text = "UID NGƯỜI CHƠI"
             textSize = 10f
             setTextColor(accentText())
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             letterSpacing = 0.06f
-            setPadding(0, dp(16), 0, dp(6))
+            setPadding(0, dp(2), 0, dp(6))
         }, matchWrap())
 
         uidInput = EditText(this).apply {
@@ -91,22 +85,125 @@ class MainActivity : Activity() {
         panel.addView(save, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(10) })
 
         panel.addView(TextView(this).apply {
-            text = "Các chức năng khác sẽ được bổ sung tại đây trong những bản cập nhật sau."
+            text = "Chạm vào từng ô thống kê trên Widget để chọn chỉ số. Chạm ảnh nhân vật để chỉnh vị trí và kích thước."
             textSize = 10.5f
             setTextColor(Color.rgb(165, 175, 190))
             setLineSpacing(dp(2).toFloat(), 1f)
             setPadding(0, dp(15), 0, dp(14))
         }, matchWrap())
 
-        val reset = button("ĐẶT LẠI BANNER", blend(accent, Color.rgb(32, 41, 54), 0.64f), Color.WHITE).apply {
+        val reset = button("ĐẶT LẠI SETTING", blend(accent, Color.rgb(32, 41, 54), 0.64f), Color.WHITE).apply {
             setOnClickListener {
                 CharacterLayerComposer.reset(this@MainActivity)
                 StatsWidgetProvider.clearCharacterCache()
                 StatsWidgetProvider.refreshWidgets(this@MainActivity, "CACHE")
-                Toast.makeText(this@MainActivity, "Đã đặt lại vị trí và kích thước banner.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Đã đặt lại vị trí và kích thước ảnh nhân vật.", Toast.LENGTH_SHORT).show()
             }
         }
         panel.addView(reset, LinearLayout.LayoutParams(-1, dp(44)))
+        setContentView(panel)
+    }
+
+    /** Metric picker is an internal floating Activity opened only by a Widget stat tile. */
+    private fun buildMetricPicker() {
+        val slot = intent.getIntExtra(EXTRA_METRIC_SLOT, -1)
+        if (slot !in 0 until WidgetMetricCatalog.MAX_SELECTED) {
+            finish()
+            return
+        }
+        val selected = WidgetMetricCatalog.selected(this)
+        val current = selected.getOrNull(slot)
+        val selectedIds = selected.map { it.id }
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(12))
+            background = rounded(surface, border, 16)
+        }
+        panel.addView(TextView(this).apply {
+            text = "CHỌN CHỈ SỐ"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            letterSpacing = 0.025f
+        }, matchWrap())
+        panel.addView(TextView(this).apply {
+            text = "Ô ${slot + 1}/4  ·  Đang hiển thị: ${current?.label ?: "—"}"
+            textSize = 11f
+            setTextColor(accentText())
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(0, dp(5), 0, dp(10))
+        }, matchWrap())
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            clipToPadding = false
+            setPadding(0, 0, dp(2), 0)
+        }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        WidgetMetricCatalog.metrics.groupBy { it.group }.forEach { (group, metrics) ->
+            list.addView(TextView(this).apply {
+                text = group
+                textSize = 9.5f
+                setTextColor(accentText())
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                letterSpacing = 0.06f
+                setPadding(dp(2), dp(10), 0, dp(5))
+            }, matchWrap())
+
+            metrics.forEach { metric ->
+                val selectedAt = selectedIds.indexOf(metric.id)
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                    background = rounded(
+                        if (metric.id == current?.id) blend(accent, inputSurface, 0.44f)
+                        else inputSurface,
+                        if (metric.id == current?.id) Color.argb(120, 255, 255, 255) else border,
+                        10
+                    )
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        if (WidgetMetricCatalog.replaceSlot(this@MainActivity, slot, metric.id)) {
+                            StatsWidgetProvider.refreshWidgets(this@MainActivity, "CACHE")
+                            Toast.makeText(this@MainActivity, "Ô ${slot + 1}: ${metric.label}", Toast.LENGTH_SHORT).show()
+                            finish()
+                        } else {
+                            Toast.makeText(this@MainActivity, "Không thể lưu lựa chọn chỉ số.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                val title = when {
+                    metric.id == current?.id -> "✓  ${metric.label}"
+                    selectedAt >= 0 -> "↔  ${metric.label}  ·  Đổi chỗ với ô ${selectedAt + 1}"
+                    else -> metric.label
+                }
+                row.addView(TextView(this).apply {
+                    text = title
+                    textSize = 12f
+                    setTextColor(Color.WHITE)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                    maxLines = 1
+                }, matchWrap())
+                row.addView(TextView(this).apply {
+                    text = metric.description
+                    textSize = 9.5f
+                    setTextColor(Color.rgb(177, 185, 197))
+                    setPadding(0, dp(2), 0, 0)
+                    maxLines = 2
+                }, matchWrap())
+                list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
+            }
+        }
+        scroll.addView(list)
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val cancel = button("ĐÓNG", blend(accent, Color.rgb(32, 41, 54), 0.64f), Color.WHITE).apply {
+            setOnClickListener { finish() }
+        }
+        panel.addView(cancel, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
         setContentView(panel)
     }
 
@@ -194,7 +291,12 @@ class MainActivity : Activity() {
     private fun sizeWindow() {
         val dm = resources.displayMetrics
         val width = (dm.widthPixels - dp(28)).coerceAtMost(dp(420))
-        window.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT)
+        val height = if (intent.action == ACTION_PICK_METRIC) {
+            (dm.heightPixels * 0.76f).toInt().coerceAtMost(dp(680))
+        } else {
+            WindowManager.LayoutParams.WRAP_CONTENT
+        }
+        window.setLayout(width, height)
         window.attributes = window.attributes.apply { gravity = Gravity.CENTER }
     }
 
@@ -242,6 +344,8 @@ class MainActivity : Activity() {
 
     companion object {
         const val ACTION_PICK_BACKGROUND = "net.namsky.strinovastats.PICK_BACKGROUND"
+        const val ACTION_PICK_METRIC = "net.namsky.strinovastats.PICK_METRIC"
+        const val EXTRA_METRIC_SLOT = "metric_slot"
         const val CUSTOM_BACKGROUND_FILE = "custom_widget_background.img"
         const val PROCESSED_BACKGROUND_FILE = "widget_background_processed.webp"
         private const val REQUEST_PICK_BACKGROUND = 7112

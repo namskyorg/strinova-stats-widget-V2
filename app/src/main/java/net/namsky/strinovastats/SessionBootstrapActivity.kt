@@ -119,7 +119,7 @@ class SessionBootstrapActivity : Activity() {
             setBackgroundColor(Color.rgb(18, 20, 25))
         }
         val title = TextView(this).apply {
-            text = "STRINOVA STATS"
+            text = "KẾT NỐI STATNOVA"
             setTextColor(Color.WHITE)
             textSize = 18f
             typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
@@ -310,7 +310,7 @@ class SessionBootstrapActivity : Activity() {
                 var badge = badgeCandidates[0] || null;
 
                 // Capture only values actually rendered in Statnova's profile page.
-                // Keep SEASON · RANKED and LAST 322 RANKED in separate namespaces.
+                // Keep SEASON · RANKED and the dynamically named LAST N RANKED group separate.
                 function norm(s) { return (s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
                 function readDlRows(root, out, aliases) {
                     if (!root) return;
@@ -339,7 +339,8 @@ class SessionBootstrapActivity : Activity() {
                 }
 
                 var lastHeader = Array.prototype.slice.call(document.querySelectorAll('h3')).find(function(h) {
-                    return norm(h.textContent).indexOf('last 322 ranked') >= 0;
+                    var title = norm(h.textContent);
+                    return title.indexOf('last ') === 0 && title.indexOf('ranked') >= 0;
                 });
                 if (lastHeader) {
                     var lastGroup = lastHeader.parentElement;
