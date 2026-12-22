@@ -1,0 +1,10 @@
+Strinova Stats Widget v2.5.0 — True 1:1 Character Editor, Custom Character Art & Liquid Soft Glass
+
+- Fixed preview height unit bug in CharacterEditorActivity (was passing dp directly as px, causing a squashed narrow preview strip). Preview now renders at full 1:1 widget aspect ratio.
+- Added live 1:1 widget HUD overlay inside CharacterEditorActivity (actual cached nickname, rank badge, rank name/meta, and real Liquid Soft Glass stats bar) for exact character placement.
+- Added custom character image upload ("ĐỔI ẢNH NHÂN VẬT") and revert to Statnova default ("ẢNH GỐC") right inside CharacterEditorActivity.
+- Upgraded LiquidSoftGlass toward HyperOS 4 Soft Light Glass / Apple Liquid Glass optics:
+  * Rounded window background outline so API 31+ GPU hardware blur clips cleanly to floating cards.
+  * Airy translucent glass body with inner pillowed light scatter and dual-arc Fresnel specular rims.
+  * Curved-edge optical refraction and vibrancy lift on the cached RemoteViews widget stats bar.
+- Version 2.5.0 (versionCode 32).

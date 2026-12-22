@@ -35,8 +35,14 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        palette = LiquidSoftGlass.palette(this)
-        LiquidSoftGlass.applyWindowGlass(this, blurRadiusDp = 28, dimWithBlur = 0.32f, dimFallback = 0.46f)
+        val blurActive = LiquidSoftGlass.applyWindowGlass(
+            this,
+            cornerRadiusDp = 24f,
+            blurRadiusDp = 34,
+            dimWithBlur = 0.16f,
+            dimFallback = 0.44f
+        )
+        palette = LiquidSoftGlass.palette(this, blurActive)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
@@ -61,8 +67,8 @@ class MainActivity : Activity() {
             background = LiquidSoftGlass.SoftGlassDrawable(
                 topColor = palette.surfaceTop,
                 bottomColor = palette.surfaceBottom,
-                cornerRadiusPx = dp(20).toFloat(),
-                fillAlpha = 212,
+                cornerRadiusPx = dp(24).toFloat(),
+                fillAlpha = if (palette.blurActive) 114 else 210,
                 rimStrength = 1.05f,
                 sheenStrength = 1.0f,
                 strokeWidthPx = dpF(1.1f)
@@ -148,15 +154,15 @@ class MainActivity : Activity() {
             label = "ẢNH NỀN",
             topColor = palette.subtleFill,
             bottomColor = palette.fieldFill,
-            fillAlpha = 192,
-            rimStrength = 0.75f
+            fillAlpha = if (palette.blurActive) 128 else 192,
+            rimStrength = 0.85f
         ) { launchImagePicker() }
         val charBtn = glassButton(
             label = "CĂN NHÂN VẬT",
             topColor = palette.subtleFill,
             bottomColor = palette.fieldFill,
-            fillAlpha = 192,
-            rimStrength = 0.75f
+            fillAlpha = if (palette.blurActive) 128 else 192,
+            rimStrength = 0.85f
         ) { openCharacterEditor() }
         actionsRow.addView(bgBtn, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(4) })
         actionsRow.addView(charBtn, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(4) })
@@ -260,8 +266,8 @@ class MainActivity : Activity() {
             background = LiquidSoftGlass.SoftGlassDrawable(
                 topColor = palette.surfaceTop,
                 bottomColor = palette.surfaceBottom,
-                cornerRadiusPx = dp(20).toFloat(),
-                fillAlpha = 216,
+                cornerRadiusPx = dp(24).toFloat(),
+                fillAlpha = if (palette.blurActive) 118 else 214,
                 rimStrength = 1.05f,
                 sheenStrength = 0.95f,
                 strokeWidthPx = dpF(1.1f)
@@ -335,7 +341,7 @@ class MainActivity : Activity() {
                         topColor = if (isCurrent) LiquidSoftGlass.blend(palette.accent, palette.fieldFill, 0.34f) else palette.fieldFill,
                         bottomColor = if (isCurrent) LiquidSoftGlass.blend(palette.accent, palette.surfaceBottom, 0.50f) else palette.surfaceBottom,
                         cornerRadiusPx = dp(10).toFloat(),
-                        fillAlpha = if (isCurrent) 216 else 142,
+                        fillAlpha = if (isCurrent) 208 else if (palette.blurActive) 98 else 146,
                         rimStrength = if (isCurrent) 1.0f else 0.38f,
                         sheenStrength = if (isCurrent) 0.8f else 0.35f,
                         strokeWidthPx = dpF(0.9f)
@@ -514,7 +520,7 @@ class MainActivity : Activity() {
         topColor = if (selected) LiquidSoftGlass.blend(palette.accent, Color.WHITE, 0.08f) else palette.fieldFill,
         bottomColor = if (selected) LiquidSoftGlass.blend(palette.accent, Color.BLACK, 0.22f) else palette.surfaceBottom,
         cornerRadiusPx = dp(10).toFloat(),
-        fillAlpha = if (selected) 222 else 160,
+        fillAlpha = if (selected) 216 else if (palette.blurActive) 112 else 164,
         rimStrength = if (selected) 1.05f else 0.50f,
         sheenStrength = if (selected) 0.80f else 0.35f,
         strokeWidthPx = dpF(0.9f)

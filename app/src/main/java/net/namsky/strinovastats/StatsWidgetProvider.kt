@@ -96,6 +96,17 @@ class StatsWidgetProvider : AppWidgetProvider() {
         private const val UNIQUE_PERIODIC_WORK = "strinova-statnova-widget-periodic-refresh"
         private const val COMPACT_LAYOUT_HEIGHT_DP = 185
         private const val CHARACTER_CACHE_FILE = "player_main_character.webp"
+        const val CUSTOM_CHARACTER_FILE = "custom_character_art.img"
+        const val PROCESSED_CUSTOM_CHARACTER_FILE = "custom_character_processed.webp"
+        private const val MAX_CUSTOM_CHARACTER_BYTES = 12L * 1024L * 1024L
+
+        data class PreviewSnapshot(
+            val nick: String,
+            val rankName: String,
+            val rankMeta: String,
+            val metrics: List<Pair<String, String>>,
+            val rankBadge: Bitmap?
+        )
 
         @Volatile private var cachedCharacter: Bitmap? = null
         @Volatile private var cachedDefaultBackdrop: Bitmap? = null
@@ -167,7 +178,8 @@ class StatsWidgetProvider : AppWidgetProvider() {
             if (shouldFetchArtwork) {
                 val artUrl = StatnovaRepository.characterArtUrl(context)
                 if (artUrl != null) {
-                    loadImage(context, artUrl, CHARACTER_CACHE_FILE, fadeBottom = true)?.let { cachedCharacter = it }
+                    val loaded = loadImage(context, artUrl, CHARACTER_CACHE_FILE, fadeBottom = true)
+                    if (!hasCustomCharacter(context) && loaded != null) cachedCharacter = loaded
                 }
                 val badgeUrl = StatnovaRepository.rankBadgeUrl(context)
                 if (badgeUrl != null) loadImage(context, badgeUrl, StatnovaRepository.rankBadgeCacheFileName(badgeUrl), false)
@@ -184,12 +196,117 @@ class StatsWidgetProvider : AppWidgetProvider() {
             cachedCharacter = null
         }
 
+        fun hasCustomCharacter(context: Context): Boolean {
+            val file = File(context.filesDir, CUSTOM_CHARACTER_FILE)
+            return file.isFile && file.length() > 0L
+        }
+
+        fun saveCustomCharacter(context: Context, uri: Uri): Boolean {
+            val target = File(context.filesDir, CUSTOM_CHARACTER_FILE)
+            val temp = File(context.filesDir, "$CUSTOM_CHARACTER_FILE.tmp")
+            return try {
+                val input = context.contentResolver.openInputStream(uri) ?: return false
+                input.use { source ->
+                    temp.outputStream().use { output ->
+                        val buffer = ByteArray(32 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > MAX_CUSTOM_CHARACTER_BYTES) {
+                                temp.delete()
+                                return false
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(temp.absolutePath, bounds)
+                val valid = bounds.outWidth >= 64 && bounds.outHeight >= 64 && bounds.outWidth <= 16000 && bounds.outHeight <= 16000
+                if (!valid) {
+                    temp.delete()
+                    return false
+                }
+                if (target.exists()) target.delete()
+                if (!temp.renameTo(target)) {
+                    temp.copyTo(target, overwrite = true)
+                    temp.delete()
+                }
+                File(context.filesDir, PROCESSED_CUSTOM_CHARACTER_FILE).delete()
+                clearCharacterCache()
+                true
+            } catch (_: Exception) {
+                temp.delete()
+                false
+            }
+        }
+
+        fun clearCustomCharacter(context: Context) {
+            File(context.filesDir, CUSTOM_CHARACTER_FILE).delete()
+            File(context.filesDir, PROCESSED_CUSTOM_CHARACTER_FILE).delete()
+            clearCharacterCache()
+        }
+
+        private fun loadEffectiveCharacter(context: Context): Bitmap? {
+            cachedCharacter?.takeIf { !it.isRecycled }?.let { return it }
+            val customSource = File(context.filesDir, CUSTOM_CHARACTER_FILE)
+            if (customSource.isFile && customSource.length() > 0L) {
+                val processedCache = File(context.filesDir, PROCESSED_CUSTOM_CHARACTER_FILE)
+                if (processedCache.isFile && processedCache.lastModified() >= customSource.lastModified() && processedCache.length() > 0L) {
+                    val cached = runCatching { BitmapFactory.decodeFile(processedCache.absolutePath) }.getOrNull()
+                    if (cached != null) {
+                        cachedCharacter = cached
+                        return cached
+                    }
+                }
+                val bytes = runCatching { customSource.readBytes() }.getOrNull()
+                if (bytes != null) {
+                    val processed = decodeScaled(bytes, fadeBottom = true)
+                    if (processed != null) {
+                        runCatching { processedCache.outputStream().use { processed.compress(Bitmap.CompressFormat.WEBP, 94, it) } }
+                        cachedCharacter = processed
+                        return processed
+                    }
+                }
+            }
+            val fallback = readCachedImage(context, CHARACTER_CACHE_FILE, true)
+            if (fallback != null) cachedCharacter = fallback
+            return fallback
+        }
+
         fun loadCharacterForEditor(context: Context): Bitmap? {
-            val memoryCopy = cachedCharacter
-            val source = memoryCopy ?: readCachedImage(context, CHARACTER_CACHE_FILE, true) ?: return null
-            val result = runCatching { source.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
-            if (memoryCopy == null && source !== result) source.recycle()
-            return result
+            val source = loadEffectiveCharacter(context) ?: return null
+            return runCatching { source.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+        }
+
+        fun loadPreviewSnapshot(context: Context): PreviewSnapshot {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val profile = prefs.getString("profile", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            val summary = prefs.getString("summary", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            val pageMetrics = StatnovaRepository.careerPageMetrics(context)
+            val uid = StatnovaRepository.currentUid(context)
+            val ladder = profile?.optJSONObject("ladder")
+            val nick = profile?.optString("nick")
+                ?.takeIf { it.isNotBlank() && it != "null" }
+                ?.uppercase(Locale.ROOT) ?: if (uid == null) "NHẬP UID" else "PLAYER"
+            val level = (ladder?.intValue("level") ?: profile?.intValue("level"))?.takeIf { it > 0 }
+            val rankPosition = profile?.intValue("rank_pos")?.takeIf { it > 0 }
+            val globalPosition = ladder?.intValue("global_rank")?.takeIf { it > 0 }
+            val rankName = StatnovaRepository.rankBadgeName(context)?.uppercase(Locale.ROOT) ?: "—"
+            val meta = buildList {
+                rankPosition?.let { add("TOP #$it") }
+                    ?: globalPosition?.let { add("TOP TOÀN CẦU #$it") }
+                level?.let { add("LV $it") }
+            }.joinToString("  ·  ").ifBlank { "CHƯA CÓ DỮ LIỆU HẠNG" }
+            val selected = WidgetMetricCatalog.selected(context).map { metric ->
+                val v = if (uid == null) "—" else WidgetMetricCatalog.value(metric.id, profile, pageMetrics, summary)
+                v to metric.label
+            }
+            val badgeUrl = StatnovaRepository.rankBadgeUrl(context)
+            val badge = badgeUrl?.let { readCachedImage(context, StatnovaRepository.rankBadgeCacheFileName(it), false) }
+            return PreviewSnapshot(nick, rankName, meta, selected, badge)
         }
 
         fun loadBackgroundForEditor(context: Context): Bitmap? = loadCustomBackground(context)
@@ -347,8 +464,8 @@ class StatsWidgetProvider : AppWidgetProvider() {
             views.setFloat(R.id.widget_settings_action, "setAlpha", 0.42f)
             views.setContentDescription(R.id.widget_settings_action, "Mở menu Widget")
 
-            val character = cachedCharacter ?: readCachedImage(context, CHARACTER_CACHE_FILE, true)
-            if (uid != null && character != null) {
+            val character = loadEffectiveCharacter(context)
+            if ((uid != null || hasCustomCharacter(context)) && character != null) {
                 val density = context.resources.displayMetrics.density
                 val heightDp = availableHeight.coerceAtLeast(120)
                 // Preserve the exact widget aspect ratio. Independent min/max clamps here
@@ -375,7 +492,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_character_edit_hitbox, View.VISIBLE)
             } else {
                 views.setViewVisibility(R.id.widget_character, View.GONE)
-                views.setViewVisibility(R.id.widget_character_edit_hitbox, View.GONE)
+                views.setViewVisibility(R.id.widget_character_edit_hitbox, View.VISIBLE)
             }
 
             val badgeUrl = StatnovaRepository.rankBadgeUrl(context)
@@ -389,6 +506,8 @@ class StatsWidgetProvider : AppWidgetProvider() {
 
             val characterEditIntent = Intent(context, CharacterEditorActivity::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                putExtra(CharacterEditorActivity.EXTRA_WIDGET_WIDTH_DP, widgetWidthDp)
+                putExtra(CharacterEditorActivity.EXTRA_WIDGET_HEIGHT_DP, availableHeight)
             }
             val characterEditPendingIntent = PendingIntent.getActivity(
                 context, widgetId + 50_000, characterEditIntent,
