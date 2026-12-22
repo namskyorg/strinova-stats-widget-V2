@@ -28,24 +28,23 @@ jobs:
           gradle-version: '8.9'
 
       # Keep this cache key unchanged so successive GitHub Actions builds use
-      # the same APK signing certificate.
+      # the same APK signing certificate when no permanent secret is configured.
       - name: Restore stable debug signing key
         uses: actions/cache@v6
         with:
           path: ~/.android/debug.keystore
           key: strinova-stats-widget-debug-keystore-v1
 
-      - name: Create debug signing key if missing
+      - name: Prepare signing key (permanent secret or cached debug keystore)
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
           mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -keyalg RSA -keysize 2048 -validity 10000
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+            echo "Using permanent keystore from GitHub Secret SIGNING_KEYSTORE_BASE64."
+          elif [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v               -keystore "$HOME/.android/debug.keystore"               -storepass android               -alias androiddebugkey               -keypass android               -dname "CN=Android Debug,O=Android,C=US"               -keyalg RSA -keysize 2048 -validity 10000
           fi
 
       - name: Remove obsolete character-specific background assets
