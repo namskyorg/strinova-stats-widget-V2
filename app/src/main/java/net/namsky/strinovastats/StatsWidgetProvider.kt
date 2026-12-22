@@ -39,6 +39,14 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class StatsWidgetProvider : AppWidgetProvider() {
+    data class PreviewSnapshot(
+        val nick: String,
+        val rankName: String,
+        val rankMeta: String,
+        val metrics: List<Pair<String, String>>,
+        val rankBadge: Bitmap?
+    )
+
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         schedulePeriodicRefresh(context.applicationContext)
@@ -99,14 +107,6 @@ class StatsWidgetProvider : AppWidgetProvider() {
         const val CUSTOM_CHARACTER_FILE = "custom_character_art.img"
         const val PROCESSED_CUSTOM_CHARACTER_FILE = "custom_character_processed.webp"
         private const val MAX_CUSTOM_CHARACTER_BYTES = 12L * 1024L * 1024L
-
-        data class PreviewSnapshot(
-            val nick: String,
-            val rankName: String,
-            val rankMeta: String,
-            val metrics: List<Pair<String, String>>,
-            val rankBadge: Bitmap?
-        )
 
         @Volatile private var cachedCharacter: Bitmap? = null
         @Volatile private var cachedDefaultBackdrop: Bitmap? = null
