@@ -122,7 +122,7 @@ class SessionBootstrapActivity : Activity() {
             text = "KẾT NỐI STATNOVA"
             setTextColor(Color.WHITE)
             textSize = 18f
-            typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+            typeface = LiquidSoftGlass.sairaFont(this@SessionBootstrapActivity, R.font.saira_bold)
             gravity = Gravity.CENTER
         }
         progress = ProgressBar(this)
@@ -473,14 +473,34 @@ class SessionBootstrapActivity : Activity() {
         overlay.gravity = Gravity.BOTTOM
         overlay.setPadding(dp(12), dp(8), dp(12), dp(8))
         message.text = "Nếu Statnova yêu cầu xác minh, hoàn tất trên trang rồi nhấn kiểm tra lại."
+        val palette = LiquidSoftGlass.palette(this)
         message.setTextColor(Color.WHITE)
-        message.setBackgroundColor(0xCC121419.toInt())
+        message.setPadding(dp(12), dp(9), dp(12), dp(9))
+        message.background = LiquidSoftGlass.SoftGlassDrawable(
+            topColor = palette.surfaceTop,
+            bottomColor = palette.surfaceBottom,
+            cornerRadiusPx = dp(12).toFloat(),
+            fillAlpha = 224,
+            rimStrength = 0.85f,
+            sheenStrength = 0.6f,
+            strokeWidthPx = resources.displayMetrics.density
+        )
         progress.visibility = View.GONE
         revealButton.visibility = View.GONE
         retryButton.visibility = View.VISIBLE
         retryButton.text = "KIỂM TRA LẠI SESSION"
-        retryButton.setBackgroundColor(0xFFCE0B29.toInt())
+        val retryGlass = LiquidSoftGlass.SoftGlassDrawable(
+            topColor = LiquidSoftGlass.blend(palette.accent, Color.WHITE, 0.08f),
+            bottomColor = LiquidSoftGlass.blend(palette.accent, Color.BLACK, 0.22f),
+            cornerRadiusPx = dp(12).toFloat(),
+            fillAlpha = 232,
+            rimStrength = 1.1f,
+            sheenStrength = 0.8f,
+            strokeWidthPx = resources.displayMetrics.density
+        )
+        retryButton.background = retryGlass
         retryButton.setTextColor(Color.WHITE)
+        LiquidSoftGlass.attachLiquidTouch(retryButton, retryGlass)
         retryButton.bringToFront()
         message.bringToFront()
         overlay.bringToFront()

@@ -98,23 +98,39 @@ class StatsWidgetProvider : AppWidgetProvider() {
         private const val CHARACTER_CACHE_FILE = "player_main_character.webp"
 
         @Volatile private var cachedCharacter: Bitmap? = null
+        @Volatile private var cachedDefaultBackdrop: Bitmap? = null
 
-        private fun schedulePeriodicRefresh(context: Context) {
+        fun reschedulePeriodicRefresh(context: Context, forceUpdate: Boolean = true) {
+            val appContext = context.applicationContext
+            val intervalMinutes = WidgetVisualConfig.refreshIntervalMinutes(appContext)
+            val workManager = WorkManager.getInstance(appContext)
+            if (intervalMinutes <= 0) {
+                workManager.cancelUniqueWork(UNIQUE_PERIODIC_WORK)
+                return
+            }
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
+                .setRequiresBatteryNotLow(true)
                 .build()
-            val periodic = PeriodicWorkRequestBuilder<RefreshWidgetWorker>(60, TimeUnit.MINUTES)
+            val periodic = PeriodicWorkRequestBuilder<RefreshWidgetWorker>(
+                intervalMinutes.toLong(),
+                TimeUnit.MINUTES
+            )
                 .setConstraints(constraints)
                 .setInputData(workDataOf(
                     RefreshWidgetWorker.KEY_FETCH_API to true,
                     RefreshWidgetWorker.KEY_STATUS to "UPDATING"
                 ))
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            workManager.enqueueUniquePeriodicWork(
                 UNIQUE_PERIODIC_WORK,
-                ExistingPeriodicWorkPolicy.KEEP,
+                if (forceUpdate) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP,
                 periodic
             )
+        }
+
+        private fun schedulePeriodicRefresh(context: Context) {
+            reschedulePeriodicRefresh(context, forceUpdate = false)
         }
 
         fun requestRefresh(context: Context, fetchApi: Boolean = true, status: String = "UPDATING") {
@@ -157,6 +173,10 @@ class StatsWidgetProvider : AppWidgetProvider() {
                 if (badgeUrl != null) loadImage(context, badgeUrl, StatnovaRepository.rankBadgeCacheFileName(badgeUrl), false)
             }
             refreshWidgets(context, shownStatus)
+        }
+
+        fun clearVisualCaches() {
+            LiquidSoftGlass.clearPanelCache()
         }
 
         fun clearCharacterCache() {
@@ -223,8 +243,18 @@ class StatsWidgetProvider : AppWidgetProvider() {
             if (customBackground != null) views.setImageViewBitmap(R.id.widget_bg, customBackground)
             else views.setImageViewResource(R.id.widget_bg, R.drawable.widget_bg)
 
-            // Keep widget-only bitmap payloads modest for launcher Binder/RemoteViews updates.
-            val glass = createGlassPanel(context, if (compact) 640 else 760, if (compact) 112 else 132, if (compact) 10.5f else 12.5f)
+            val customFile = File(context.filesDir, MainActivity.CUSTOM_BACKGROUND_FILE)
+            val backdropSignature = if (customBackground != null && customFile.isFile) customFile.lastModified() else 0L
+            val glassBackdrop = customBackground ?: loadDefaultBackdropSample(context)
+            val glass = LiquidSoftGlass.renderWidgetGlassPanel(
+                context = context,
+                width = if (compact) 640 else 760,
+                height = if (compact) 112 else 132,
+                radiusDp = if (compact) 10.5f else 12.5f,
+                mode = WidgetVisualConfig.glassMode(context),
+                backdrop = glassBackdrop,
+                backdropSignature = backdropSignature
+            )
             views.setImageViewBitmap(R.id.widget_stats_panel_bg, glass)
 
             val uid = StatnovaRepository.currentUid(context)
@@ -308,13 +338,13 @@ class StatsWidgetProvider : AppWidgetProvider() {
 
             // Keep all three header controls equally legible over bright and dark wallpapers.
             views.setImageViewResource(R.id.widget_refresh_action, R.drawable.ic_refresh_action)
-            views.setFloat(R.id.widget_refresh_action, "setAlpha", 0.30f)
+            views.setFloat(R.id.widget_refresh_action, "setAlpha", 0.42f)
             views.setContentDescription(R.id.widget_refresh_action, "Cập nhật dữ liệu")
             views.setImageViewResource(R.id.widget_upload_action, R.drawable.ic_upload_action)
-            views.setFloat(R.id.widget_upload_action, "setAlpha", 0.30f)
+            views.setFloat(R.id.widget_upload_action, "setAlpha", 0.42f)
             views.setContentDescription(R.id.widget_upload_action, "Thay ảnh nền")
             views.setImageViewResource(R.id.widget_settings_action, R.drawable.ic_menu_action)
-            views.setFloat(R.id.widget_settings_action, "setAlpha", 0.30f)
+            views.setFloat(R.id.widget_settings_action, "setAlpha", 0.42f)
             views.setContentDescription(R.id.widget_settings_action, "Mở menu Widget")
 
             val character = cachedCharacter ?: readCachedImage(context, CHARACTER_CACHE_FILE, true)
@@ -405,7 +435,9 @@ class StatsWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_upload_action, uploadPendingIntent)
 
-            val settingsIntent = Intent(context, MainActivity::class.java)
+            val settingsIntent = Intent(context, MainActivity::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+            }
             val settingsPendingIntent = PendingIntent.getActivity(
                 context, widgetId + 40_000, settingsIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -587,62 +619,18 @@ class StatsWidgetProvider : AppWidgetProvider() {
             return output
         }
 
-        /** Glass tint follows the current system wallpaper colors while retaining dark contrast. */
-        private fun createGlassPanel(context: Context, width: Int, height: Int, radiusDp: Float): Bitmap {
-            val wallpaperColors: WallpaperColors? = if (Build.VERSION.SDK_INT >= 27) {
-                runCatching {
-                    WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
-                }.getOrNull()
-            } else null
-            val primary = wallpaperColors?.primaryColor?.toArgb() ?: Color.rgb(92, 105, 129)
-            val secondary = wallpaperColors?.secondaryColor?.toArgb() ?: Color.rgb(54, 64, 82)
-            val tertiary = if (Build.VERSION.SDK_INT >= 31) {
-                wallpaperColors?.tertiaryColor?.toArgb() ?: secondary
-            } else {
-                secondary
-            }
-            val c1 = blendColor(primary, Color.BLACK, 0.66f)
-            val c2 = blendColor(secondary, Color.BLACK, 0.70f)
-            val c3 = blendColor(tertiary, Color.BLACK, 0.74f)
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            val rect = RectF(1f, 1f, width - 1f, height - 1f)
-            // Bitmap is scaled to a phone-width widget; map dp radius to the 360dp design width.
-            val radius = radiusDp * (width / 360f)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(
-                    0f, 0f, width.toFloat(), height.toFloat(),
-                    intArrayOf(withAlpha(c1, 164), withAlpha(c2, 172), withAlpha(c3, 168)),
-                    floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP
-                )
-            }
-            canvas.drawRoundRect(rect, radius, radius, paint)
-            // A narrow, low-opacity specular line avoids the broad pale band seen in the old panel.
-            val highlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(0f, 1f, 0f, height * 0.12f,
-                    Color.argb(13, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-            }
-            canvas.drawRoundRect(RectF(2f, 2f, width - 2f, height * 0.12f), radius, radius, highlight)
-            val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = (width / 620f).coerceAtLeast(1.0f)
-                color = Color.argb(82, 255, 255, 255)
-            }
-            canvas.drawRoundRect(rect, radius, radius, border)
-            return bitmap
+        private fun loadDefaultBackdropSample(context: Context): Bitmap? {
+            cachedDefaultBackdrop?.takeIf { !it.isRecycled }?.let { return it }
+            val sample = runCatching {
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = 4
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                BitmapFactory.decodeResource(context.resources, R.drawable.widget_bg, opts)
+            }.getOrNull()
+            if (sample != null) cachedDefaultBackdrop = sample
+            return sample
         }
-
-        private fun blendColor(source: Int, target: Int, targetWeight: Float): Int {
-            val t = targetWeight.coerceIn(0f, 1f)
-            val s = 1f - t
-            return Color.rgb(
-                (Color.red(source) * s + Color.red(target) * t).toInt().coerceIn(0, 255),
-                (Color.green(source) * s + Color.green(target) * t).toInt().coerceIn(0, 255),
-                (Color.blue(source) * s + Color.blue(target) * t).toInt().coerceIn(0, 255)
-            )
-        }
-
-        private fun withAlpha(color: Int, alpha: Int): Int = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 
 
         /** Draw clean, fill-only text into a bitmap; no stroke or artificial outline. */
@@ -655,8 +643,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
             val density = context.resources.displayMetrics.density
             val scaledDensity = context.resources.displayMetrics.scaledDensity
             val maxWidth = (maxWidthDp * density).toInt().coerceAtLeast(24)
-            val typeface = runCatching { context.resources.getFont(R.font.saira_extrabold) }
-                .getOrElse { android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD) }
+            val typeface = LiquidSoftGlass.sairaFont(context, R.font.saira_extrabold)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                 color = Color.WHITE
                 style = Paint.Style.FILL

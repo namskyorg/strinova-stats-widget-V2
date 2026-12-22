@@ -1,0 +1,9 @@
+Strinova Stats Widget v2.4.0 — Super Liquid Soft Glass & UX Optimization
+
+- Added LiquidSoftGlass optical renderer: native API 31+ cross-window hardware blur on floating menus/editors, directional Fresnel rims, and touch-point light reflection with zero idle animations.
+- Upgraded widget stats bar to sample and micro-blur the underlying background with key-based bitmap caching and 3 glass presets (Soft, Clear, Smoked).
+- Replaced hard stat dividers with tapered optical dividers (widget_glass_divider.xml) and refined outer border/scrim contrast.
+- Cached Saira Typeface instances and added battery-not-low constraint + configurable WorkManager auto-sync intervals (30m, 60m, 2h, Off).
+- Upgraded MainActivity with direct background/character editor shortcuts, custom background reset, and horizontal category filter chips for the 46-metric picker.
+- Upgraded CharacterEditorActivity with immediate 1-finger drag, 2-finger pinch-to-zoom, center snap guides with haptic feedback, bottom stats-bar safe-zone preview, and quick reset.
+- Preserved Widget-Only architecture (no MAIN/LAUNCHER activity), Statnova session/API behavior, and existing saved preferences.
