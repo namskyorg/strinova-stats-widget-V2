@@ -14,6 +14,11 @@ object CharacterLayerComposer {
     const val KEY_OFFSET_X = "offset_x"
     const val KEY_OFFSET_Y = "offset_y"
 
+    const val MIN_SCALE = 0.40f
+    const val MAX_SCALE = 3.00f
+    const val MIN_OFFSET = -2.50f
+    const val MAX_OFFSET = 2.50f
+
     data class Placement(
         val scale: Float = 1f,
         val offsetX: Float = 0f,
@@ -23,17 +28,17 @@ object CharacterLayerComposer {
     fun read(context: Context): Placement {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return Placement(
-            scale = prefs.getFloat(KEY_SCALE, 1f).coerceIn(0.60f, 1.60f),
-            offsetX = prefs.getFloat(KEY_OFFSET_X, 0f).coerceIn(-0.75f, 0.75f),
-            offsetY = prefs.getFloat(KEY_OFFSET_Y, 0f).coerceIn(-0.75f, 0.75f)
+            scale = prefs.getFloat(KEY_SCALE, 1f).coerceIn(MIN_SCALE, MAX_SCALE),
+            offsetX = prefs.getFloat(KEY_OFFSET_X, 0f).coerceIn(MIN_OFFSET, MAX_OFFSET),
+            offsetY = prefs.getFloat(KEY_OFFSET_Y, 0f).coerceIn(MIN_OFFSET, MAX_OFFSET)
         )
     }
 
     fun save(context: Context, placement: Placement) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putFloat(KEY_SCALE, placement.scale.coerceIn(0.60f, 1.60f))
-            .putFloat(KEY_OFFSET_X, placement.offsetX.coerceIn(-0.75f, 0.75f))
-            .putFloat(KEY_OFFSET_Y, placement.offsetY.coerceIn(-0.75f, 0.75f))
+            .putFloat(KEY_SCALE, placement.scale.coerceIn(MIN_SCALE, MAX_SCALE))
+            .putFloat(KEY_OFFSET_X, placement.offsetX.coerceIn(MIN_OFFSET, MAX_OFFSET))
+            .putFloat(KEY_OFFSET_Y, placement.offsetY.coerceIn(MIN_OFFSET, MAX_OFFSET))
             .apply()
     }
 
@@ -84,15 +89,14 @@ object CharacterLayerComposer {
         val widthRatio = if (compact) 0.74f else 0.82f
         val heightRatio = if (compact) 0.92f else 0.94f
         val baseScale = min(width * widthRatio / source.width, height * heightRatio / source.height)
-        val drawScale = baseScale * placement.scale.coerceIn(0.60f, 1.60f)
+        val drawScale = baseScale * placement.scale.coerceIn(MIN_SCALE, MAX_SCALE)
         val drawWidth = source.width * drawScale
         val drawHeight = source.height * drawScale
-        // Keep the full source inside the card by default. Users can still move it beyond
-        // this safe area deliberately with the editor.
+        // Default keeps the character inside the left side; free offsets allow pushing excess art outside the card.
         val defaultCenterX = drawWidth / 2f - width * 0.025f
         val defaultCenterY = height * 0.50f
-        val centerX = defaultCenterX + placement.offsetX.coerceIn(-0.75f, 0.75f) * width
-        val centerY = defaultCenterY + placement.offsetY.coerceIn(-0.75f, 0.75f) * height
+        val centerX = defaultCenterX + placement.offsetX.coerceIn(MIN_OFFSET, MAX_OFFSET) * width
+        val centerY = defaultCenterY + placement.offsetY.coerceIn(MIN_OFFSET, MAX_OFFSET) * height
         return RectF(
             centerX - drawWidth / 2f,
             centerY - drawHeight / 2f,
@@ -100,6 +104,4 @@ object CharacterLayerComposer {
             centerY + drawHeight / 2f
         )
     }
-
-
 }

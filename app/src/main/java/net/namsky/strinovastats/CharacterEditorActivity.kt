@@ -160,16 +160,17 @@ class CharacterEditorActivity : Activity() {
         }
         panel.addView(scaleLabel, matchWrap())
 
+        val scaleRangeSteps = ((CharacterLayerComposer.MAX_SCALE - CharacterLayerComposer.MIN_SCALE) * 100f).toInt()
         scaleBar = SeekBar(this).apply {
-            max = 100
-            progress = ((placement.scale - 0.60f) * 100f).toInt().coerceIn(0, 100)
+            max = scaleRangeSteps
+            progress = ((placement.scale - CharacterLayerComposer.MIN_SCALE) * 100f).toInt().coerceIn(0, scaleRangeSteps)
             progressTintList = ColorStateList.valueOf(palette.accent)
             thumbTintList = ColorStateList.valueOf(Color.WHITE)
             progressBackgroundTintList = ColorStateList.valueOf(Color.argb(72, 255, 255, 255))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     if (!fromUser || syncingSeekBar) return
-                    placement = placement.copy(scale = 0.60f + progress / 100f)
+                    placement = placement.copy(scale = CharacterLayerComposer.MIN_SCALE + progress / 100f)
                     scaleLabel.text = "KÍCH THƯỚC  ·  ${(placement.scale * 100).toInt()}%"
                     preview.setPlacement(placement)
                 }
@@ -297,7 +298,8 @@ class CharacterEditorActivity : Activity() {
 
     private fun syncScaleControls(scale: Float) {
         scaleLabel.text = "KÍCH THƯỚC  ·  ${(scale * 100).toInt()}%"
-        val target = ((scale - 0.60f) * 100f).toInt().coerceIn(0, 100)
+        val maxSteps = ((CharacterLayerComposer.MAX_SCALE - CharacterLayerComposer.MIN_SCALE) * 100f).toInt()
+        val target = ((scale - CharacterLayerComposer.MIN_SCALE) * 100f).toInt().coerceIn(0, maxSteps)
         if (scaleBar.progress != target) {
             syncingSeekBar = true
             scaleBar.progress = target
@@ -473,7 +475,7 @@ class CharacterEditorActivity : Activity() {
         private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 if (character == null) return false
-                val nextScale = (current.scale * detector.scaleFactor).coerceIn(0.60f, 1.60f)
+                val nextScale = (current.scale * detector.scaleFactor).coerceIn(CharacterLayerComposer.MIN_SCALE, CharacterLayerComposer.MAX_SCALE)
                 if (nextScale != current.scale) {
                     current = current.copy(scale = nextScale)
                     onPlacementChanged(current)
@@ -644,8 +646,8 @@ class CharacterEditorActivity : Activity() {
                             lastX = x
                             lastY = y
 
-                            var nextX = (current.offsetX + dx).coerceIn(-0.75f, 0.75f)
-                            var nextY = (current.offsetY + dy).coerceIn(-0.75f, 0.75f)
+                            var nextX = (current.offsetX + dx).coerceIn(CharacterLayerComposer.MIN_OFFSET, CharacterLayerComposer.MAX_OFFSET)
+                            var nextY = (current.offsetY + dy).coerceIn(CharacterLayerComposer.MIN_OFFSET, CharacterLayerComposer.MAX_OFFSET)
 
                             val nearX = abs(nextX) < 0.020f
                             if (nearX) {

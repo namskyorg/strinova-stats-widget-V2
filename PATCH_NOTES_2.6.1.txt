@@ -1,0 +1,6 @@
+Strinova Stats Widget v2.6.1 — Free Character Pan & Zoom Overflow
+
+- Expanded character scale range from 60%–160% to 40%–300% (both pinch-to-zoom and SeekBar).
+- Expanded character drag offset range from ±75% to ±250% so wide illustrations can be freely panned outside the widget bounds to isolate the character in the center or side.
+- Synchronized MIN_SCALE / MAX_SCALE / MIN_OFFSET / MAX_OFFSET constants between CharacterLayerComposer and CharacterEditorActivity.
+- Version 2.6.1 (versionCode 34).
