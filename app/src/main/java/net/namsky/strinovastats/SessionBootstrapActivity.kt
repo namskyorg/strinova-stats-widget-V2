@@ -481,9 +481,9 @@ class SessionBootstrapActivity : Activity() {
             bottomColor = palette.surfaceBottom,
             cornerRadiusPx = dp(12).toFloat(),
             fillAlpha = 224,
-            rimStrength = 0.85f,
-            sheenStrength = 0.6f,
-            strokeWidthPx = resources.displayMetrics.density
+            rimAlpha = 56,
+            sheenAlpha = 18,
+            strokeWidthPx = (0.55f * resources.displayMetrics.density).coerceAtLeast(1.0f)
         )
         progress.visibility = View.GONE
         revealButton.visibility = View.GONE
@@ -494,9 +494,9 @@ class SessionBootstrapActivity : Activity() {
             bottomColor = LiquidSoftGlass.blend(palette.accent, Color.BLACK, 0.22f),
             cornerRadiusPx = dp(12).toFloat(),
             fillAlpha = 232,
-            rimStrength = 1.1f,
-            sheenStrength = 0.8f,
-            strokeWidthPx = resources.displayMetrics.density
+            rimAlpha = 72,
+            sheenAlpha = 22,
+            strokeWidthPx = (0.55f * resources.displayMetrics.density).coerceAtLeast(1.0f)
         )
         retryButton.background = retryGlass
         retryButton.setTextColor(Color.WHITE)

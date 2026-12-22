@@ -105,7 +105,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
         private const val COMPACT_LAYOUT_HEIGHT_DP = 185
         private const val CHARACTER_CACHE_FILE = "player_main_character.webp"
         const val CUSTOM_CHARACTER_FILE = "custom_character_art.img"
-        const val PROCESSED_CUSTOM_CHARACTER_FILE = "custom_character_processed.webp"
+        const val PROCESSED_CUSTOM_CHARACTER_FILE = "custom_character_processed.png"
         private const val MAX_CUSTOM_CHARACTER_BYTES = 12L * 1024L * 1024L
 
         @Volatile private var cachedCharacter: Bitmap? = null
@@ -236,6 +236,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
                 }
                 File(context.filesDir, PROCESSED_CUSTOM_CHARACTER_FILE).delete()
                 clearCharacterCache()
+                clearVisualCaches()
                 true
             } catch (_: Exception) {
                 temp.delete()
@@ -247,6 +248,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
             File(context.filesDir, CUSTOM_CHARACTER_FILE).delete()
             File(context.filesDir, PROCESSED_CUSTOM_CHARACTER_FILE).delete()
             clearCharacterCache()
+            clearVisualCaches()
         }
 
         private fun loadEffectiveCharacter(context: Context): Bitmap? {
@@ -265,7 +267,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
                 if (bytes != null) {
                     val processed = decodeScaled(bytes, fadeBottom = true)
                     if (processed != null) {
-                        runCatching { processedCache.outputStream().use { processed.compress(Bitmap.CompressFormat.WEBP, 94, it) } }
+                        runCatching { processedCache.outputStream().use { processed.compress(Bitmap.CompressFormat.PNG, 100, it) } }
                         cachedCharacter = processed
                         return processed
                     }
@@ -363,16 +365,6 @@ class StatsWidgetProvider : AppWidgetProvider() {
             val customFile = File(context.filesDir, MainActivity.CUSTOM_BACKGROUND_FILE)
             val backdropSignature = if (customBackground != null && customFile.isFile) customFile.lastModified() else 0L
             val glassBackdrop = customBackground ?: loadDefaultBackdropSample(context)
-            val glass = LiquidSoftGlass.renderWidgetGlassPanel(
-                context = context,
-                width = if (compact) 640 else 760,
-                height = if (compact) 112 else 132,
-                radiusDp = if (compact) 10.5f else 12.5f,
-                mode = WidgetVisualConfig.glassMode(context),
-                backdrop = glassBackdrop,
-                backdropSignature = backdropSignature
-            )
-            views.setImageViewBitmap(R.id.widget_stats_panel_bg, glass)
 
             val uid = StatnovaRepository.currentUid(context)
             val ladder = profile?.optJSONObject("ladder")
@@ -465,18 +457,18 @@ class StatsWidgetProvider : AppWidgetProvider() {
             views.setContentDescription(R.id.widget_settings_action, "Mở menu Widget")
 
             val character = loadEffectiveCharacter(context)
+            val placement = CharacterLayerComposer.read(context)
+            var composedCharacterLayer: Bitmap? = null
             if ((uid != null || hasCustomCharacter(context)) && character != null) {
                 val density = context.resources.displayMetrics.density
                 val heightDp = availableHeight.coerceAtLeast(120)
-                // Preserve the exact widget aspect ratio. Independent min/max clamps here
-                // changed the bitmap ratio, so ImageView fitCenter scaled it differently
-                // from the editor preview and clipped the character's outer limbs.
                 val rawWidthPx = (widgetWidthDp * density).toInt().coerceAtLeast(1)
                 val rawHeightPx = (heightDp * density).toInt().coerceAtLeast(1)
+                // Preserve exact aspect ratio at high native resolution (up to 1080x960) so custom art stays crisp.
                 val downScale = minOf(
                     1f,
-                    760f / rawWidthPx.toFloat(),
-                    680f / rawHeightPx.toFloat()
+                    1080f / rawWidthPx.toFloat(),
+                    960f / rawHeightPx.toFloat()
                 )
                 val layerWidthPx = (rawWidthPx * downScale).toInt().coerceAtLeast(1)
                 val layerHeightPx = (rawHeightPx * downScale).toInt().coerceAtLeast(1)
@@ -485,8 +477,9 @@ class StatsWidgetProvider : AppWidgetProvider() {
                     layerWidthPx,
                     layerHeightPx,
                     compact,
-                    CharacterLayerComposer.read(context)
+                    placement
                 )
+                composedCharacterLayer = layer
                 views.setImageViewBitmap(R.id.widget_character, layer)
                 views.setViewVisibility(R.id.widget_character, View.VISIBLE)
                 views.setViewVisibility(R.id.widget_character_edit_hitbox, View.VISIBLE)
@@ -494,6 +487,24 @@ class StatsWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_character, View.GONE)
                 views.setViewVisibility(R.id.widget_character_edit_hitbox, View.VISIBLE)
             }
+
+            val customCharFile = File(context.filesDir, CUSTOM_CHARACTER_FILE)
+            val charSig = if (customCharFile.isFile) customCharFile.lastModified() else File(context.filesDir, CHARACTER_CACHE_FILE).lastModified()
+            val contentSig = "$backdropSignature|$charSig|${(placement.scale * 100).toInt()}|${(placement.offsetX * 100).toInt()}|${(placement.offsetY * 100).toInt()}"
+            val glass = LiquidSoftGlass.renderWidgetGlassPanel(
+                context = context,
+                width = if (compact) 720 else 860,
+                height = if (compact) 126 else 150,
+                radiusDp = if (compact) 11f else 13f,
+                mode = WidgetVisualConfig.glassMode(context),
+                backdrop = glassBackdrop,
+                characterLayer = composedCharacterLayer,
+                widgetWidthDp = widgetWidthDp,
+                widgetHeightDp = availableHeight.coerceAtLeast(120),
+                compact = compact,
+                contentSignature = contentSig
+            )
+            views.setImageViewBitmap(R.id.widget_stats_panel_bg, glass)
 
             val badgeUrl = StatnovaRepository.rankBadgeUrl(context)
             val badge = badgeUrl?.let { readCachedImage(context, StatnovaRepository.rankBadgeCacheFileName(it), false) }
@@ -610,15 +621,28 @@ class StatsWidgetProvider : AppWidgetProvider() {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            // Keep high native resolution (avoid coarse nearest-neighbor inSampleSize on crisp character art).
             var sample = 1
-            while (bounds.outWidth / sample > 900 || bounds.outHeight / sample > 1200) sample *= 2
+            while (bounds.outWidth / (sample * 2) >= 1600 || bounds.outHeight / (sample * 2) >= 1800) {
+                sample *= 2
+            }
             val options = BitmapFactory.Options().apply {
                 inSampleSize = sample.coerceAtLeast(1)
                 inPreferredConfig = Bitmap.Config.ARGB_8888
                 inScaled = false
                 inDither = true
             }
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+            var decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+            // Smooth bilinear downscale only if still oversized for memory safety
+            val maxDim = maxOf(decoded.width, decoded.height)
+            if (maxDim > 1800) {
+                val scale = 1800f / maxDim.toFloat()
+                val targetW = (decoded.width * scale).toInt().coerceAtLeast(1)
+                val targetH = (decoded.height * scale).toInt().coerceAtLeast(1)
+                val scaled = Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
+                if (scaled !== decoded) decoded.recycle()
+                decoded = scaled
+            }
             if (!fadeBottom) return decoded
             return fadeCharacterBottom(trimTransparentBounds(decoded))
         }

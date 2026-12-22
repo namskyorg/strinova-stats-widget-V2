@@ -1,0 +1,7 @@
+Strinova Stats Widget v2.6.0 — Native Android GPU Blur, AGSL Soft Glass & Sharp Character Pipeline
+
+- Fixed SurfaceFlinger hardware blur on Android 12+ / HyperOS: added values-v31/styles.xml with windowBlurBehindEnabled + windowBackgroundBlurRadius, and moved SoftGlassDrawable (with Outline.alpha = 1f) directly onto Window.setBackgroundDrawable so GPU blur renders cleanly inside the rounded card.
+- Replaced thick white borders and inner halo with razor-thin 0.52dp optical hairlines and a native Android 13+ (API 33+) AGSL RuntimeShader (per-pixel SDF bevel, soft light scatter, and frosted micro-grain).
+- Upgraded home-screen widget stats bar to composite BOTH the aligned background AND character layer behind the bar, run a smooth separable StackBlur + curved-edge optical refraction + HyperOS Soft Light vibrancy lift, and cache by content signature.
+- Fixed pixelated custom character art: raised decodeScaled threshold to 1800px with smooth bilinear downscaling, switched custom character cache to lossless PNG, and increased RemoteViews character layer cap to 1080x960.
+- Version 2.6.0 (versionCode 33).

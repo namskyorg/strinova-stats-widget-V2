@@ -50,21 +50,14 @@ class CharacterEditorActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val blurActive = LiquidSoftGlass.applyWindowGlass(
-            this,
-            cornerRadiusDp = 24f,
-            blurRadiusDp = 34,
-            dimWithBlur = 0.16f,
-            dimFallback = 0.44f
-        )
-        palette = LiquidSoftGlass.palette(this, blurActive)
+        palette = LiquidSoftGlass.applyWindowGlass(this, cornerRadiusDp = 24f, blurRadiusDp = 46)
 
         source = StatsWidgetProvider.loadCharacterForEditor(this)
         background = StatsWidgetProvider.loadBackgroundForEditor(this)
         snapshot = StatsWidgetProvider.loadPreviewSnapshot(this)
         placement = CharacterLayerComposer.read(this)
 
-        val (_, widgetH) = resolveWidgetDimensionsDp()
+        val (widgetW, widgetH) = resolveWidgetDimensionsDp()
         compactPreview = widgetH < 185
 
         val customBgFile = File(filesDir, MainActivity.CUSTOM_BACKGROUND_FILE)
@@ -73,10 +66,14 @@ class CharacterEditorActivity : Activity() {
             context = this,
             width = if (compactPreview) 640 else 760,
             height = if (compactPreview) 112 else 132,
-            radiusDp = if (compactPreview) 10.5f else 12.5f,
+            radiusDp = if (compactPreview) 11f else 13f,
             mode = WidgetVisualConfig.glassMode(this),
             backdrop = background,
-            backdropSignature = bgSig
+            characterLayer = null,
+            widgetWidthDp = widgetW,
+            widgetHeightDp = widgetH,
+            compact = compactPreview,
+            contentSignature = "editor|$bgSig"
         )
 
         buildEditor()
@@ -84,20 +81,9 @@ class CharacterEditorActivity : Activity() {
     }
 
     private fun buildEditor() {
-        val panelAlpha = if (palette.blurActive) 114 else 210
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(15), dp(16), dp(14))
-            background = LiquidSoftGlass.SoftGlassDrawable(
-                topColor = palette.surfaceTop,
-                bottomColor = palette.surfaceBottom,
-                cornerRadiusPx = dpF(24f),
-                fillAlpha = panelAlpha,
-                rimStrength = 1.05f,
-                sheenStrength = 1.0f,
-                strokeWidthPx = dpF(1.15f),
-                innerGlowStrength = 0.95f
-            )
+            setPadding(dp(16), dp(15), dp(16), dp(15))
         }
 
         // Header
@@ -232,6 +218,7 @@ class CharacterEditorActivity : Activity() {
         ) {
             CharacterLayerComposer.save(this@CharacterEditorActivity, placement)
             StatsWidgetProvider.clearCharacterCache()
+            StatsWidgetProvider.clearVisualCaches()
             StatsWidgetProvider.refreshWidgets(this@CharacterEditorActivity, "CACHE")
             Toast.makeText(this@CharacterEditorActivity, "Đã lưu bố cục nhân vật.", Toast.LENGTH_SHORT).show()
             finish()
@@ -375,10 +362,9 @@ class CharacterEditorActivity : Activity() {
             bottomColor = bottomColor,
             cornerRadiusPx = dpF(13f),
             fillAlpha = fillAlpha,
-            rimStrength = rimStrength,
-            sheenStrength = 0.85f,
-            strokeWidthPx = dpF(1.0f),
-            innerGlowStrength = 0.70f
+            rimAlpha = (rimStrength * 58f).toInt().coerceIn(28, 76),
+            sheenAlpha = 18,
+            strokeWidthPx = (0.52f * resources.displayMetrics.density).coerceAtLeast(1.0f)
         )
         return TextView(this).apply {
             text = label
@@ -503,10 +489,10 @@ class CharacterEditorActivity : Activity() {
                 bottomColor = Color.rgb(10, 14, 22),
                 cornerRadiusPx = dpF(17f),
                 fillAlpha = 232,
-                rimStrength = 0.90f,
-                sheenStrength = 0.30f,
-                strokeWidthPx = dpF(1.0f),
-                innerGlowStrength = 0.40f
+                rimAlpha = 52,
+                sheenAlpha = 10,
+                strokeWidthPx = (0.55f * resources.displayMetrics.density).coerceAtLeast(1.0f),
+                useAgsl = false
             )
             clipToOutline = true
             isClickable = true

@@ -4,7 +4,6 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
@@ -22,7 +21,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 
-/** Floating Super Liquid Soft Glass menu opened directly from the widget. */
+/** Floating native Soft Light Glass menu opened directly from the widget. */
 class MainActivity : Activity() {
     private lateinit var uidInput: EditText
     private lateinit var palette: LiquidSoftGlass.Palette
@@ -35,14 +34,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val blurActive = LiquidSoftGlass.applyWindowGlass(
-            this,
-            cornerRadiusDp = 24f,
-            blurRadiusDp = 34,
-            dimWithBlur = 0.16f,
-            dimFallback = 0.44f
-        )
-        palette = LiquidSoftGlass.palette(this, blurActive)
+        palette = LiquidSoftGlass.applyWindowGlass(this, cornerRadiusDp = 24f, blurRadiusDp = 46)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
@@ -61,18 +53,10 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = false
         }
 
+        // Window background already provides the native GPU-blurred Soft Light Glass card (no double border).
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = LiquidSoftGlass.SoftGlassDrawable(
-                topColor = palette.surfaceTop,
-                bottomColor = palette.surfaceBottom,
-                cornerRadiusPx = dp(24).toFloat(),
-                fillAlpha = if (palette.blurActive) 114 else 210,
-                rimStrength = 1.05f,
-                sheenStrength = 1.0f,
-                strokeWidthPx = dpF(1.1f)
-            )
+            setPadding(dp(18), dp(17), dp(18), dp(17))
         }
 
         // Top header row: concise title + live status pill
@@ -83,30 +67,29 @@ class MainActivity : Activity() {
         }
         header.addView(TextView(this).apply {
             text = "STRINOVA WIDGET"
-            textSize = 14f
+            textSize = 14.5f
             setTextColor(Color.WHITE)
             typeface = LiquidSoftGlass.sairaFont(this@MainActivity, R.font.saira_bold)
             letterSpacing = 0.04f
         }, LinearLayout.LayoutParams(0, -2, 1f))
 
-        val statusLabel = currentStatusSummary()
         header.addView(TextView(this).apply {
-            text = statusLabel
+            text = currentStatusSummary()
             textSize = 9.5f
             setTextColor(palette.accentText)
             typeface = LiquidSoftGlass.sairaFont(this@MainActivity, R.font.saira_semibold)
             letterSpacing = 0.03f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setPadding(dp(9), dp(4), dp(9), dp(4))
             background = LiquidSoftGlass.SoftGlassDrawable(
                 topColor = palette.subtleFill,
                 bottomColor = palette.fieldFill,
-                cornerRadiusPx = dp(10).toFloat(),
-                fillAlpha = 186,
-                rimStrength = 0.65f,
-                sheenStrength = 0.5f,
-                strokeWidthPx = dpF(0.9f)
+                cornerRadiusPx = dpF(11f),
+                fillAlpha = if (palette.blurActive) 86 else 148,
+                rimAlpha = 44,
+                sheenAlpha = 14,
+                strokeWidthPx = hairlinePx()
             )
         }, LinearLayout.LayoutParams(-2, -2))
         panel.addView(header, matchWrap())
@@ -120,17 +103,17 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_NUMBER
             textSize = 15.5f
             setTextColor(Color.WHITE)
-            setHintTextColor(Color.argb(145, 200, 210, 224))
+            setHintTextColor(Color.argb(145, 204, 214, 228))
             typeface = LiquidSoftGlass.sairaFont(this@MainActivity, R.font.saira_medium)
             setPadding(dp(14), dp(10), dp(14), dp(10))
             background = LiquidSoftGlass.SoftGlassDrawable(
                 topColor = palette.fieldFill,
-                bottomColor = LiquidSoftGlass.blend(palette.fieldFill, Color.BLACK, 0.16f),
-                cornerRadiusPx = dp(12).toFloat(),
-                fillAlpha = 216,
-                rimStrength = 0.72f,
-                sheenStrength = 0.45f,
-                strokeWidthPx = dpF(1.0f)
+                bottomColor = LiquidSoftGlass.blend(palette.fieldFill, Color.BLACK, 0.14f),
+                cornerRadiusPx = dpF(13f),
+                fillAlpha = if (palette.blurActive) 104 else 172,
+                rimAlpha = 48,
+                sheenAlpha = 12,
+                strokeWidthPx = hairlinePx()
             )
             StatnovaRepository.currentUid(this@MainActivity)?.let { setText(it) }
         }
@@ -139,9 +122,9 @@ class MainActivity : Activity() {
         val saveBtn = glassButton(
             label = "LƯU UID & KẾT NỐI",
             topColor = LiquidSoftGlass.blend(palette.accent, Color.WHITE, 0.08f),
-            bottomColor = LiquidSoftGlass.blend(palette.accent, Color.BLACK, 0.22f),
-            fillAlpha = 228,
-            rimStrength = 1.15f
+            bottomColor = LiquidSoftGlass.blend(palette.accent, Color.BLACK, 0.20f),
+            fillAlpha = 214,
+            rimAlpha = 74
         ) { saveUidAndConnect() }
         panel.addView(saveBtn, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(9) })
 
@@ -154,18 +137,18 @@ class MainActivity : Activity() {
             label = "ẢNH NỀN",
             topColor = palette.subtleFill,
             bottomColor = palette.fieldFill,
-            fillAlpha = if (palette.blurActive) 128 else 192,
-            rimStrength = 0.85f
+            fillAlpha = if (palette.blurActive) 92 else 156,
+            rimAlpha = 48
         ) { launchImagePicker() }
         val charBtn = glassButton(
             label = "CĂN NHÂN VẬT",
             topColor = palette.subtleFill,
             bottomColor = palette.fieldFill,
-            fillAlpha = if (palette.blurActive) 128 else 192,
-            rimStrength = 0.85f
+            fillAlpha = if (palette.blurActive) 92 else 156,
+            rimAlpha = 48
         ) { openCharacterEditor() }
-        actionsRow.addView(bgBtn, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(4) })
-        actionsRow.addView(charBtn, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(4) })
+        actionsRow.addView(bgBtn, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(5) })
+        actionsRow.addView(charBtn, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(5) })
         panel.addView(actionsRow, matchWrap())
 
         val hasCustomBg = File(filesDir, CUSTOM_BACKGROUND_FILE).isFile
@@ -173,17 +156,17 @@ class MainActivity : Activity() {
             label = "DÙNG LẠI ẢNH NỀN MẶC ĐỊNH",
             topColor = palette.fieldFill,
             bottomColor = palette.surfaceBottom,
-            fillAlpha = 164,
-            rimStrength = 0.55f,
+            fillAlpha = if (palette.blurActive) 76 else 138,
+            rimAlpha = 38,
             textSizeSp = 10f,
-            textColor = Color.rgb(206, 214, 226)
+            textColor = Color.rgb(212, 220, 232)
         ) { clearCustomBackground() }.apply {
             visibility = if (hasCustomBg) View.VISIBLE else View.GONE
         }
         resetBgButton = clearBg
         panel.addView(clearBg, LinearLayout.LayoutParams(-1, dp(34)).apply { topMargin = dp(7) })
 
-        // Super Liquid Soft Glass mode selector
+        // Glass mode selector
         panel.addView(sectionLabel("CHẾ ĐỘ KÍNH", topPadDp = 14), matchWrap())
         val currentMode = WidgetVisualConfig.glassMode(this)
         val glassRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -203,7 +186,7 @@ class MainActivity : Activity() {
         }
         panel.addView(glassRow, matchWrap())
 
-        // Auto-sync interval selector (battery control)
+        // Auto-sync interval selector
         panel.addView(sectionLabel("ĐỒNG BỘ TỰ ĐỘNG", topPadDp = 12), matchWrap())
         val currentInterval = WidgetVisualConfig.refreshIntervalMinutes(this)
         val syncRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -227,10 +210,10 @@ class MainActivity : Activity() {
             label = "ĐẶT LẠI MẶC ĐỊNH",
             topColor = palette.fieldFill,
             bottomColor = palette.surfaceBottom,
-            fillAlpha = 180,
-            rimStrength = 0.65f,
+            fillAlpha = if (palette.blurActive) 82 else 148,
+            rimAlpha = 42,
             textSizeSp = 10.5f,
-            textColor = Color.rgb(218, 224, 234)
+            textColor = Color.rgb(222, 228, 238)
         ) {
             CharacterLayerComposer.reset(this@MainActivity)
             WidgetVisualConfig.reset(this@MainActivity)
@@ -249,7 +232,6 @@ class MainActivity : Activity() {
         LiquidSoftGlass.animateEnter(panel)
     }
 
-    /** Floating metric picker with category filter chips for the 46 Statnova metrics. */
     private fun buildMetricPicker() {
         val slot = intent.getIntExtra(EXTRA_METRIC_SLOT, -1)
         if (slot !in 0 until WidgetMetricCatalog.MAX_SELECTED) {
@@ -262,16 +244,7 @@ class MainActivity : Activity() {
 
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(15), dp(14), dp(15), dp(12))
-            background = LiquidSoftGlass.SoftGlassDrawable(
-                topColor = palette.surfaceTop,
-                bottomColor = palette.surfaceBottom,
-                cornerRadiusPx = dp(24).toFloat(),
-                fillAlpha = if (palette.blurActive) 118 else 214,
-                rimStrength = 1.05f,
-                sheenStrength = 0.95f,
-                strokeWidthPx = dpF(1.1f)
-            )
+            setPadding(dp(16), dp(15), dp(16), dp(13))
         }
         panel.addView(TextView(this).apply {
             text = "CHỌN CHỈ SỐ"
@@ -330,7 +303,7 @@ class MainActivity : Activity() {
                     typeface = LiquidSoftGlass.sairaFont(this@MainActivity, R.font.saira_bold)
                     letterSpacing = 0.055f
                 }, LinearLayout.LayoutParams(-2, -2))
-                val rule = View(this).apply { setBackgroundColor(Color.argb(34, 255, 255, 255)) }
+                val rule = View(this).apply { setBackgroundColor(Color.argb(26, 255, 255, 255)) }
                 groupHeader.addView(rule, LinearLayout.LayoutParams(0, dp(1), 1f).apply { marginStart = dp(8) })
                 list.addView(groupHeader, matchWrap())
 
@@ -338,13 +311,13 @@ class MainActivity : Activity() {
                     val selectedAt = selectedIds.indexOf(metric.id)
                     val isCurrent = metric.id == current?.id
                     val rowDrawable = LiquidSoftGlass.SoftGlassDrawable(
-                        topColor = if (isCurrent) LiquidSoftGlass.blend(palette.accent, palette.fieldFill, 0.34f) else palette.fieldFill,
+                        topColor = if (isCurrent) LiquidSoftGlass.blend(palette.accent, palette.fieldFill, 0.36f) else palette.fieldFill,
                         bottomColor = if (isCurrent) LiquidSoftGlass.blend(palette.accent, palette.surfaceBottom, 0.50f) else palette.surfaceBottom,
-                        cornerRadiusPx = dp(10).toFloat(),
-                        fillAlpha = if (isCurrent) 208 else if (palette.blurActive) 98 else 146,
-                        rimStrength = if (isCurrent) 1.0f else 0.38f,
-                        sheenStrength = if (isCurrent) 0.8f else 0.35f,
-                        strokeWidthPx = dpF(0.9f)
+                        cornerRadiusPx = dpF(11f),
+                        fillAlpha = if (isCurrent) 186 else if (palette.blurActive) 68 else 118,
+                        rimAlpha = if (isCurrent) 66 else 28,
+                        sheenAlpha = if (isCurrent) 20 else 10,
+                        strokeWidthPx = hairlinePx()
                     )
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
@@ -378,7 +351,7 @@ class MainActivity : Activity() {
                     copy.addView(TextView(this).apply {
                         text = metric.description
                         textSize = 9f
-                        setTextColor(Color.rgb(179, 188, 200))
+                        setTextColor(Color.rgb(186, 195, 208))
                         typeface = LiquidSoftGlass.sairaFont(this@MainActivity, R.font.saira_regular)
                         setPadding(0, dp(1), 0, 0)
                         maxLines = 1
@@ -402,12 +375,12 @@ class MainActivity : Activity() {
                             setPadding(dp(7), dp(4), dp(7), dp(4))
                             background = LiquidSoftGlass.SoftGlassDrawable(
                                 topColor = if (isCurrent) palette.accent else palette.subtleFill,
-                                bottomColor = if (isCurrent) LiquidSoftGlass.blend(palette.accent, Color.BLACK, 0.25f) else palette.fieldFill,
-                                cornerRadiusPx = dp(7).toFloat(),
-                                fillAlpha = if (isCurrent) 210 else 168,
-                                rimStrength = 0.55f,
-                                sheenStrength = 0.4f,
-                                strokeWidthPx = dpF(0.8f)
+                                bottomColor = if (isCurrent) LiquidSoftGlass.blend(palette.accent, Color.BLACK, 0.22f) else palette.fieldFill,
+                                cornerRadiusPx = dpF(7f),
+                                fillAlpha = if (isCurrent) 196 else 128,
+                                rimAlpha = 36,
+                                sheenAlpha = 10,
+                                strokeWidthPx = hairlinePx()
                             )
                         }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(7) })
                     }
@@ -422,15 +395,15 @@ class MainActivity : Activity() {
                 val active = key == selectedKey
                 val bg = LiquidSoftGlass.SoftGlassDrawable(
                     topColor = if (active) LiquidSoftGlass.blend(palette.accent, Color.WHITE, 0.08f) else palette.subtleFill,
-                    bottomColor = if (active) LiquidSoftGlass.blend(palette.accent, Color.BLACK, 0.22f) else palette.fieldFill,
-                    cornerRadiusPx = dp(10).toFloat(),
-                    fillAlpha = if (active) 220 else 156,
-                    rimStrength = if (active) 1.0f else 0.5f,
-                    sheenStrength = if (active) 0.75f else 0.35f,
-                    strokeWidthPx = dpF(0.9f)
+                    bottomColor = if (active) LiquidSoftGlass.blend(palette.accent, Color.BLACK, 0.20f) else palette.fieldFill,
+                    cornerRadiusPx = dpF(11f),
+                    fillAlpha = if (active) 206 else if (palette.blurActive) 76 else 136,
+                    rimAlpha = if (active) 64 else 36,
+                    sheenAlpha = if (active) 20 else 10,
+                    strokeWidthPx = hairlinePx()
                 )
                 chip.background = bg
-                chip.setTextColor(if (active) Color.WHITE else Color.rgb(198, 206, 218))
+                chip.setTextColor(if (active) Color.WHITE else Color.rgb(204, 212, 224))
                 LiquidSoftGlass.attachLiquidTouch(chip, bg)
             }
         }
@@ -475,8 +448,8 @@ class MainActivity : Activity() {
             label = "ĐÓNG",
             topColor = palette.subtleFill,
             bottomColor = palette.fieldFill,
-            fillAlpha = 196,
-            rimStrength = 0.75f
+            fillAlpha = if (palette.blurActive) 92 else 160,
+            rimAlpha = 46
         ) { finish() }
         panel.addView(cancel, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) })
         setContentView(panel)
@@ -501,7 +474,7 @@ class MainActivity : Activity() {
             val isSelected = mode == active
             val drawable = segmentDrawable(isSelected)
             pair.first.background = drawable
-            pair.first.setTextColor(if (isSelected) Color.WHITE else Color.rgb(196, 204, 218))
+            pair.first.setTextColor(if (isSelected) Color.WHITE else Color.rgb(202, 210, 222))
             LiquidSoftGlass.attachLiquidTouch(pair.first, drawable)
         }
     }
@@ -511,19 +484,19 @@ class MainActivity : Activity() {
             val isSelected = minutes == activeMinutes
             val drawable = segmentDrawable(isSelected)
             pair.first.background = drawable
-            pair.first.setTextColor(if (isSelected) Color.WHITE else Color.rgb(196, 204, 218))
+            pair.first.setTextColor(if (isSelected) Color.WHITE else Color.rgb(202, 210, 222))
             LiquidSoftGlass.attachLiquidTouch(pair.first, drawable)
         }
     }
 
     private fun segmentDrawable(selected: Boolean) = LiquidSoftGlass.SoftGlassDrawable(
         topColor = if (selected) LiquidSoftGlass.blend(palette.accent, Color.WHITE, 0.08f) else palette.fieldFill,
-        bottomColor = if (selected) LiquidSoftGlass.blend(palette.accent, Color.BLACK, 0.22f) else palette.surfaceBottom,
-        cornerRadiusPx = dp(10).toFloat(),
-        fillAlpha = if (selected) 216 else if (palette.blurActive) 112 else 164,
-        rimStrength = if (selected) 1.05f else 0.50f,
-        sheenStrength = if (selected) 0.80f else 0.35f,
-        strokeWidthPx = dpF(0.9f)
+        bottomColor = if (selected) LiquidSoftGlass.blend(palette.accent, Color.BLACK, 0.20f) else palette.surfaceBottom,
+        cornerRadiusPx = dpF(11f),
+        fillAlpha = if (selected) 208 else if (palette.blurActive) 76 else 136,
+        rimAlpha = if (selected) 68 else 36,
+        sheenAlpha = if (selected) 22 else 10,
+        strokeWidthPx = hairlinePx()
     )
 
     private fun segmentChip(label: String, selected: Boolean, onClick: () -> Unit): Pair<TextView, LiquidSoftGlass.SoftGlassDrawable> {
@@ -531,7 +504,7 @@ class MainActivity : Activity() {
         val view = TextView(this).apply {
             text = label
             textSize = 10.5f
-            setTextColor(if (selected) Color.WHITE else Color.rgb(196, 204, 218))
+            setTextColor(if (selected) Color.WHITE else Color.rgb(202, 210, 222))
             typeface = LiquidSoftGlass.sairaFont(this@MainActivity, R.font.saira_semibold)
             gravity = Gravity.CENTER
             background = drawable
@@ -547,8 +520,8 @@ class MainActivity : Activity() {
         label: String,
         topColor: Int,
         bottomColor: Int,
-        fillAlpha: Int = 216,
-        rimStrength: Float = 0.9f,
+        fillAlpha: Int = 180,
+        rimAlpha: Int = 52,
         textSizeSp: Float = 11.5f,
         textColor: Int = Color.WHITE,
         onClick: () -> Unit
@@ -556,11 +529,11 @@ class MainActivity : Activity() {
         val drawable = LiquidSoftGlass.SoftGlassDrawable(
             topColor = topColor,
             bottomColor = bottomColor,
-            cornerRadiusPx = dp(12).toFloat(),
+            cornerRadiusPx = dpF(13f),
             fillAlpha = fillAlpha,
-            rimStrength = rimStrength,
-            sheenStrength = 0.85f,
-            strokeWidthPx = dpF(1.0f)
+            rimAlpha = rimAlpha,
+            sheenAlpha = 20,
+            strokeWidthPx = hairlinePx()
         )
         return TextView(this).apply {
             text = label
@@ -616,6 +589,7 @@ class MainActivity : Activity() {
             return
         }
         StatsWidgetProvider.clearCharacterCache()
+        StatsWidgetProvider.clearVisualCaches()
         StatsWidgetProvider.refreshWidgets(this, if (StatnovaRepository.hasUsableSession(this)) "UPDATING" else "CONNECT")
         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
@@ -722,6 +696,7 @@ class MainActivity : Activity() {
     private fun matchWrap() = LinearLayout.LayoutParams(-1, -2)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun dpF(value: Float) = value * resources.displayMetrics.density
+    private fun hairlinePx() = (0.52f * resources.displayMetrics.density).coerceAtLeast(1.0f)
 
     companion object {
         const val ACTION_PICK_BACKGROUND = "net.namsky.strinovastats.PICK_BACKGROUND"
